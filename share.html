@@ -39,6 +39,10 @@ main{max-width:760px;margin:0 auto;padding:22px 28px 80px}
 #view pre{background:var(--soft);padding:12px 14px;border-radius:8px;overflow-x:auto;margin:0 0 .75em;white-space:pre-wrap;overflow-wrap:anywhere}
 #view pre code{background:none;padding:0}
 #view hr{border:0;border-top:1px solid var(--line);margin:1.2em 0}
+#view .tbl{overflow-x:auto;margin:0 0 1em}
+#view table{border-collapse:collapse;font-size:14.5px;line-height:1.5;min-width:60%}
+#view th,#view td{border:1px solid light-dark(#d9d7d3,#4a4846);padding:7px 10px;text-align:left;vertical-align:top}
+#view th{font-weight:700;background:light-dark(#f5f4f1,#2a2928)}
 #view a{color:var(--acc)}
 .msg{text-align:center;color:var(--mute);padding:80px 20px}
 .msg b{display:block;color:var(--ink2);font-size:17px;margin-bottom:6px}
@@ -56,6 +60,7 @@ footer{text-align:center;font-size:12px;color:var(--mute);padding:0 20px 40px}
 <footer id="foot" hidden>공유된 메모 · 작성자가 공유를 중지하면 이 링크는 더 이상 열리지 않습니다.</footer>
 <script>
 {
+/* 마크다운 → HTML (라이브러리 없이 동작, 오프라인 가능) */
 const esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function inl(t){
   const codes=[];
@@ -82,9 +87,15 @@ function md(L,off){
       }
       out.push((ol?'<ol>':'<ul>')+buf.join('')+(ol?'</ol>':'</ul>'));continue;
     }
+    if(/^\s*\|/.test(l)&&i+1<L.length&&/^\s*\|?\s*:?-{3,}/.test(L[i+1])){
+      const cells=x=>x.trim().replace(/^\|/,'').replace(/(?<!\\)\|\s*$/,'').split(/(?<!\\)\|/).map(c=>inl(c.trim().replace(/\\\|/g,'|')));
+      const h=cells(l);i+=2;const rows=[];
+      while(i<L.length&&/^\s*\|/.test(L[i]))rows.push(cells(L[i++]));
+      out.push('<div class="tbl"><table><thead><tr>'+h.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+h.map((_,k)=>'<td>'+(r[k]??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>');continue;
+    }
     if(!l.trim()){i++;continue}
     const buf=[inl(L[i++])];
-    while(i<L.length&&L[i].trim()&&!/^(```|#{1,3}\s|>)/.test(L[i])&&!LIST.test(L[i]))buf.push(inl(L[i++]));
+    while(i<L.length&&L[i].trim()&&!/^(```|#{1,3}\s|>|\s*\|)/.test(L[i])&&!LIST.test(L[i]))buf.push(inl(L[i++]));
     out.push('<p>'+buf.join('<br>')+'</p>');
   }
   return out.join('');
@@ -96,7 +107,7 @@ function render(body){
   const L=body.replace(/\r/g,'').split('\n'),k=L.findIndex(x=>x.trim());
   if(k<0)return '<p class="msg">내용 없음</p>';
   const first=L[k];
-  if(LIST.test(first)||/^```|^>/.test(first))return md(L,0);
+  if(LIST.test(first)||/^```|^>|^\|/.test(first))return md(L,0);
   return '<h1 class="ttl">'+inl(first.replace(/^#{1,6}\s+/,''))+'</h1>'+md(L.slice(k+1),k+1);
 }
 function fail(t,d){$('view').innerHTML='';const p=document.createElement('div');p.className='msg';const b=document.createElement('b');b.textContent=t;p.append(b,d||'');$('view').append(p);document.title='메모'}
