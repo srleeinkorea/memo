@@ -48,7 +48,11 @@ button.tx:hover:not(:disabled){color:var(--acc)}
 <body>
 
 <style>
-#app{height:100%;display:grid;grid-template-columns:290px minmax(0,1fr)}
+#app{height:100%;display:grid;grid-template-columns:var(--sideW,290px) minmax(0,1fr)}
+#side{position:relative}
+#rsz{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize;z-index:5}
+#rsz:hover,#rsz.on{background:linear-gradient(90deg,transparent 2px,var(--accFill) 2px,var(--accFill) 4px,transparent 4px)}
+@media(max-width:900px){#rsz{display:none}}
 #app.noside{grid-template-columns:0 minmax(0,1fr)}
 #app.noside #side{visibility:hidden}
 
@@ -57,6 +61,8 @@ button.tx:hover:not(:disabled){color:var(--acc)}
 .lights{display:flex;gap:8px;padding:16px 18px 8px;flex:none}
 .lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.15)}
 .lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.nomac .lights{display:none}
+.nomac .srch{margin-top:14px}
 .srch{position:relative;margin:6px 12px 8px;flex:none}
 .srch svg{position:absolute;left:8px;top:50%;translate:0 -50%;width:14px;height:14px;color:var(--mute);pointer-events:none}
 #q{width:100%;border:0;background:light-dark(rgba(0,0,0,.06),rgba(255,255,255,.08));border-radius:7px;padding:6px 10px 6px 28px;font-size:13px}
@@ -104,8 +110,9 @@ button.tx:hover:not(:disabled){color:var(--acc)}
 </style>
 <div id="app">
   <aside id="side">
+    <div id="rsz" title="끌어서 폭 조절 · 두 번 클릭하면 기본값" aria-hidden="true"></div>
     <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
-    <div class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="q" type="search" placeholder="문서 검색 (제목·내용)" aria-label="문서 검색"></div>
+    <div class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="q" type="search" placeholder="문서 검색 (제목·내용)  Ctrl+K" aria-label="문서 검색"></div>
     <div id="tree" role="tree" aria-label="문서"></div>
     <div id="empty" hidden></div>
     <div id="repoTag">연결 안 됨</div>
@@ -137,7 +144,7 @@ button.tx:hover:not(:disabled){color:var(--acc)}
 .col{max-width:820px;margin:0 auto;padding:16px 44px 120px;min-height:100%;display:flex;flex-direction:column}
 #date{text-align:center;font-size:12px;color:var(--mute);margin:2px 0 18px}
 #view,#body{font:16px/1.65 var(--sys);color:var(--ink)}
-#view{overflow-wrap:anywhere;cursor:text;outline:none}
+#view{overflow-wrap:anywhere;cursor:text;outline:none;min-height:40vh}
 #body{flex:1;width:100%;border:0;background:transparent;resize:none;padding:0;min-height:60vh;outline:none}
 #edTitle{width:100%;border:0;background:transparent;padding:0;margin:0 0 14px;outline:none;color:var(--ink);font:700 28px/1.25 var(--sys);letter-spacing:-.01em}
 #edTitle::placeholder{color:var(--mute);font-weight:700}
@@ -170,6 +177,9 @@ button.tx:hover:not(:disabled){color:var(--acc)}
 #view th{font-weight:700;background:light-dark(#f5f4f1,#2a2928)}
 /* 하위 문서 */
 #kids{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+#kids.none{border-top:0;padding-top:0;margin-top:20px}
+#kids.none #kidHead{display:none}
+#kids.none .kh{justify-content:flex-start;opacity:.75}
 #kids .kh{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;color:var(--mute);margin-bottom:6px}
 #kids .kh button{font-size:12.5px;color:var(--acc);font-weight:600;min-height:26px}
 #kidList{display:grid;gap:2px}
@@ -231,7 +241,7 @@ button.rf:hover:not(:disabled){color:var(--acc)}
     <div class="pane" id="pane" hidden>
       <div class="col">
         <div id="date"></div>
-        <div id="view" tabindex="0" aria-label="문서 본문 (두 번 클릭하여 편집)"></div>
+        <div id="view" tabindex="0" aria-label="문서 본문 (클릭하여 편집)"></div>
         <input id="edTitle" placeholder="제목" aria-label="제목" autocomplete="off" hidden>
         <textarea id="body" placeholder="내용 입력 — 표는 엑셀·웹에서 복사해 붙여 넣으면 자동 변환" aria-label="문서 본문" hidden></textarea>
         <section id="kids" hidden>
@@ -570,7 +580,7 @@ function refreshState(){
   const n=on&&cur.path?db[cur.path]:null;
   $('date').textContent=on?(n?.mt?longTime(n.mt):(cur.path?'':(cur.id?'빈 문서':longTime(Date.now())))):'';
   if(on&&!busy){
-    if(ed)status(dirty()?'편집됨':'편집 중',dirty()?'dirty':'');
+    if(ed)status(dirty()?'편집됨':(db[cur.path]?.pend?'자동 저장됨':'편집 중'),dirty()?'dirty':'');
     else if(n?.err)status('동기화 실패 · '+n.err,'dirty');
     else if(n?.pend)status(online?'GitHub에 저장 중…':'기기에 저장됨 · 연결 시 반영','dirty');
     else status('');
@@ -596,7 +606,7 @@ function renderCrumbs(){
 
 function renderView(){
   const L=TX.v.replace(/\r/g,'').split('\n'),k=L.findIndex(x=>x.trim());
-  if(k<0){$('view').innerHTML=cur?.id&&!cur.path?'<h1 class="ttl">'+esc(leaf(cur.id))+'</h1><p class="ph">빈 문서 — 두 번 클릭하여 내용 작성</p>':'<p class="ph">내용 없음 — 두 번 클릭하여 편집</p>'}
+  if(k<0){$('view').innerHTML=cur?.id&&!cur.path?'<h1 class="ttl">'+esc(leaf(cur.id))+'</h1><p class="ph">빈 문서 — 클릭하여 내용 작성</p>':'<p class="ph">내용 없음 — 클릭하여 편집</p>'}
   else{
     const first=L[k];
     if(LIST.test(first)||/^```|^>|^\|/.test(first))$('view').innerHTML=md(L,0);
@@ -616,6 +626,7 @@ function renderKids(){
     b.addEventListener('click',()=>openDoc(id));box.append(b);
   }
   $('kidAdd').disabled=!cur?.id;
+  $('kids').classList.toggle('none',!ids.length);
 }
 
 /* ── 사이드바 문서 트리 ── */
@@ -857,7 +868,8 @@ async function save(opt={}){
   LS.del('draft:'+(cur.path||'new'));LS.del('draft:v:'+oldId);LS.del('draft:'+path);
   cur={id:newId,path,parent:parentId(newId)};saved={body};LS.set('last',path);
   editing=!!opt.stay;renderList();refreshState();
-  await sync();
+  if(opt.noSync){syncSoon();status('자동 저장됨');return}
+  clearTimeout(syncT);await sync();
   const msg=opt.stay?'자동 저장됨':'저장됨';
   if(!db[path]?.pend){status(msg);setTimeout(()=>{if($('status').textContent===msg)refreshState()},2000)}
 }
@@ -1011,9 +1023,12 @@ $('mkRepo').addEventListener('click',async()=>{
 /* 편집 */
 const draftKey=()=>'draft:'+(cur?.path||(cur?.id?'v:'+cur.id:'new'));
 let dt;
+let ast,syncT;
+const syncSoon=()=>{clearTimeout(syncT);syncT=setTimeout(()=>sync(),15000)};
 const onEdit=()=>{
-  refreshState();clearTimeout(dt);
+  refreshState();clearTimeout(dt);clearTimeout(ast);
   dt=setTimeout(()=>{if(cur)dirty()?LS.set(draftKey(),TX.v):LS.del(draftKey())},400);
+  ast=setTimeout(()=>{if(editing&&dirty()&&TX.v.trim())save({stay:true,noSync:true})},1500);
 };
 $('body').addEventListener('input',onEdit);
 $('edTitle').addEventListener('input',onEdit);
@@ -1114,10 +1129,13 @@ const autoSave=e=>{
 $('body').addEventListener('blur',autoSave);
 $('edTitle').addEventListener('blur',autoSave);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&editing&&dirty())save({stay:true})});
-function startEdit(){
+function startEdit(noFocus){
   if(!cur||editing)return;
   if(cur.id&&!cur.path&&!TX.v)TX.v=leaf(cur.id)+'\n\n';/* 빈 문서: 제목 줄 채움 */
-  editing=true;refreshState();const b=$('body');b.focus();b.setSelectionRange(b.value.length,b.value.length);
+  const top=$('pane').scrollTop;
+  editing=true;refreshState();
+  if(noFocus===true)return;
+  const b=$('body');b.focus();b.setSelectionRange(b.value.length,b.value.length);$('pane').scrollTop=top;
 }
 async function cancelEdit(){
   if(!editing)return;
@@ -1152,7 +1170,28 @@ $('kidAdd').addEventListener('click',()=>{if(cur?.id){LS.set('fold:'+cur.id,'1')
 $('wBtn').addEventListener('click',()=>cfg.owner?newNote(''):openSet());
 $('mvBtn').addEventListener('click',()=>{if(cur?.id)moveMenu(cur.id,$('mvBtn'))});
 $('q').addEventListener('input',renderList);
-$('view').addEventListener('dblclick',e=>{if(!e.target.closest('a,input'))startEdit()});
+$('q').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();document.querySelector('#tree .node:not(.root)')?.click()}
+  else if(e.key==='ArrowDown'){e.preventDefault();document.querySelector('#tree .node:not(.root)')?.focus()}
+  else if(e.key==='Escape'&&$('q').value){e.preventDefault();e.stopPropagation();$('q').value='';renderList()}
+});
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){e.preventDefault();if($('app').classList.contains('noside'))$('sideBtn').click();if(matchMedia('(max-width:900px)').matches)$('app').classList.add('sideopen');$('q').focus();$('q').select()}});
+$('view').addEventListener('click',e=>{
+  if(e.target.closest('a,input,label,button')||String(getSelection()))return;
+  let node=null,off=0;
+  const r=document.caretRangeFromPoint?.(e.clientX,e.clientY);
+  if(r){node=r.startContainer;off=r.startOffset}
+  else{const p=document.caretPositionFromPoint?.(e.clientX,e.clientY);if(p){node=p.offsetNode;off=p.offset}}
+  const inTitle=!!e.target.closest('.ttl');
+  startEdit(true);
+  if(inTitle){const t=$('edTitle');t.focus();const o=Math.min(off,t.value.length);t.setSelectionRange(o,o);return}
+  const b=$('body'),txt=node&&node.nodeType===3?node.textContent:'';
+  let at=b.value.length;
+  if(txt.trim()){const i=b.value.indexOf(txt);if(i>=0)at=i+off;else{const j=b.value.indexOf(txt.trim());if(j>=0)at=j+Math.max(0,off-(txt.length-txt.trimStart().length))}}
+  b.focus();b.setSelectionRange(at,at);
+  const ln=b.value.slice(0,at).split('\n').length;b.scrollTop=0;
+  const lh=parseFloat(getComputedStyle(b).lineHeight)||26;$('pane').scrollTop=Math.max(0,b.offsetTop+(ln-4)*lh);
+});
 $('view').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target===$('view')){e.preventDefault();startEdit()}});
 /* 보기 상태에서 체크 → 즉시 저장 */
 $('view').addEventListener('change',async e=>{
@@ -1363,7 +1402,16 @@ fillAi();
 {const mac=/Mac|iPhone|iPad/.test((navigator.platform||'')+' '+navigator.userAgent);
  const f=k=>k.replace('M+',mac?'⌘':'Ctrl+').replace('A+',mac?'⌥':'Alt+');
  document.querySelectorAll('[data-k]').forEach(e=>e.textContent=f(e.dataset.k));
- document.querySelectorAll('[data-t]').forEach(e=>{const[a,b]=e.dataset.t.split('|');e.title=`${a} (${f(b)})`});}
+ document.querySelectorAll('[data-t]').forEach(e=>{const[a,b]=e.dataset.t.split('|');e.title=`${a} (${f(b)})`});
+ if(!mac)document.documentElement.classList.add('nomac');}
+/* 사이드바 폭 조절 */
+{const setW=w=>{w=Math.max(220,Math.min(520,w|0));document.documentElement.style.setProperty('--sideW',w+'px');return w};
+ const saved=+LS.get('sideW',0);if(saved)setW(saved);
+ const z=$('rsz');let x0,w0;
+ z.addEventListener('pointerdown',e=>{x0=e.clientX;w0=$('side').getBoundingClientRect().width;z.classList.add('on');z.setPointerCapture(e.pointerId);document.body.style.userSelect='none'});
+ z.addEventListener('pointermove',e=>{if(x0!=null)setW(w0+e.clientX-x0)});
+ z.addEventListener('pointerup',e=>{if(x0==null)return;LS.set('sideW',setW(w0+e.clientX-x0));x0=null;z.classList.remove('on');document.body.style.userSelect=''});
+ z.addEventListener('dblclick',()=>{document.documentElement.style.removeProperty('--sideW');LS.del('sideW')});}
 /* ── 독립 창 앱 설치 (PWA) ── */
 let instEvt=null;
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: minimal-ui)').matches||navigator.standalone===true;
