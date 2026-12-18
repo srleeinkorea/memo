@@ -191,6 +191,7 @@ button.tx:hover:not(:disabled){color:var(--acc)}
       <button id="backBtn" aria-label="목록으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m14.5 18-6-6 6-6"/></svg>메모</button>
       <span id="status"></span>
       <span class="sp"></span>
+      <button id="rfBtn" class="rf" title="문장 정제 (Ctrl+R)" data-t="문장 정제|M+R" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/></svg><span>정제</span></button>
       <button id="chkBtn" aria-label="체크리스트" title="체크리스트 삽입" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="5.5" cy="7" r="2.2"/><circle cx="5.5" cy="17" r="2.2"/><path d="M10.5 7H20M10.5 17H20"/></svg></button>
       <button id="cancelBtn" class="tx" style="color:var(--mute)" title="편집 취소 (Esc)" hidden>취소</button>
       <button id="saveBtn" class="tx" title="저장 (Ctrl+S)" data-t="저장|M+S" hidden disabled>저장</button>
@@ -202,7 +203,7 @@ button.tx:hover:not(:disabled){color:var(--acc)}
         <strong id="wTitle">메모 없음</strong>
         <span id="wText">왼쪽에서 메모를 선택하거나 새로운 메모를 작성합니다.</span>
         <button id="wBtn">새로운 메모</button>
-        <div class="k"><kbd data-k="A+N">Alt+N</kbd> 새 메모 · <kbd data-k="M+E">Ctrl+E</kbd> 편집 · <kbd data-k="M+S">Ctrl+S</kbd> 저장<br><kbd>Esc</kbd> 편집 취소 · <kbd data-k="M+Delete">Ctrl+Delete</kbd> 삭제</div>
+        <div class="k"><kbd data-k="A+N">Alt+N</kbd> 새 메모 · <kbd data-k="M+E">Ctrl+E</kbd> 편집 · <kbd data-k="M+S">Ctrl+S</kbd> 저장<br><kbd>Esc</kbd> 편집 취소 · <kbd data-k="M+Delete">Ctrl+Delete</kbd> 삭제 · <kbd data-k="M+R">Ctrl+R</kbd> 문장 정제</div>
       </div>
     </div>
     <div class="pane" id="pane" hidden>
@@ -234,6 +235,26 @@ dialog::backdrop{background:rgba(0,0,0,.25)}
 #setMsg{min-height:1em;text-align:left}
 #setMsg.err{color:var(--red)}
 .dlg a{color:var(--acc)}
+button.rf{color:var(--acc);font-weight:600;font-size:13px}
+button.rf:hover:not(:disabled){color:var(--acc)}
+.dlg textarea{border:1px solid light-dark(#cfcfcf,#4a4a4a);background:var(--win);border-radius:6px;padding:7px 9px;font:13px/1.5 var(--sys);width:100%;resize:vertical}
+.dlg details{border-top:1px solid var(--line);padding-top:12px}
+.dlg summary{cursor:pointer;font-weight:600;font-size:13px}
+.dlg summary small{font-weight:400}
+.dlg .stack{display:grid;gap:10px;margin-top:10px}
+#rfDlg{width:min(900px,94vw)}
+#rfDlg .dlg{gap:12px}
+.seg{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;background:light-dark(#e4e3e1,#3a3938);padding:3px;border-radius:8px;justify-self:center}
+.seg button{min-height:26px;font-size:12.5px;color:var(--ink2);padding:0 12px;border-radius:6px}
+.seg button[aria-pressed=true]{background:light-dark(#fff,#5a5958);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp>div{display:grid;gap:4px;align-content:start}
+.cmp b{font-size:12px;color:var(--mute);font-weight:600}
+.cmp pre{margin:0;height:min(46vh,420px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 var(--sys);background:var(--win);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+#rfOut[contenteditable=true]{outline:none;border-color:var(--accFill)}
+#rfMsg{text-align:left;min-height:1em;font-size:12.5px;color:var(--mute)}
+#rfMsg.err{color:var(--red)}
+@media(max-width:640px){.cmp{grid-template-columns:minmax(0,1fr)}.cmp pre{height:28vh}}
 </style>
 <dialog id="setDlg">
   <form class="dlg" id="setForm">
@@ -247,6 +268,18 @@ dialog::backdrop{background:rgba(0,0,0,.25)}
       <label>저장소<input id="repo" value="memo-notes"></label>
       <label>브랜치<input id="branch" value="main"></label>
     </div>
+    <details id="aiSec">
+      <summary>문장 정제 (Claude API) <small id="aiState"></small></summary>
+      <div class="stack">
+        <label>Anthropic API 키
+          <input id="aiKey" type="password" autocomplete="off" placeholder="sk-ant-…">
+          <small>이 브라우저에만 저장, api.anthropic.com으로만 전송. <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">API 키 발급</a> (사용량 과금)</small>
+        </label>
+        <label>모델<input id="aiModel" list="aiModels" value="claude-sonnet-5-5"><datalist id="aiModels"><option value="claude-sonnet-5-5"><option value="claude-opus-5-5"><option value="claude-haiku-5-5"></datalist></label>
+        <label>선호 어조·문체 기준 <small>정제 시 이 기준을 그대로 적용</small><textarea id="aiStyle" rows="9"></textarea></label>
+        <div class="row2"><button type="button" id="aiReset" class="bt">기본 문체로 되돌리기</button><span class="sp"></span><button type="button" id="aiSave" class="bt def">정제 설정 저장</button></div>
+      </div>
+    </details>
     <p id="setMsg"></p>
     <div class="row2">
       <button type="button" id="logout" class="bt danger">토큰 삭제</button>
@@ -256,6 +289,26 @@ dialog::backdrop{background:rgba(0,0,0,.25)}
       <button type="submit" class="bt def">연결</button>
     </div>
   </form>
+</dialog>
+<dialog id="rfDlg">
+  <div class="dlg">
+    <h2>문장 정제</h2>
+    <div class="seg" id="rfType" role="group" aria-label="글 유형">
+      <button data-v="auto" aria-pressed="true">자동</button><button data-v="doc" aria-pressed="false">업무 문서</button><button data-v="plan" aria-pressed="false">기획·전략</button><button data-v="mail" aria-pressed="false">이메일·메시지</button><button data-v="note" aria-pressed="false">메모 정리</button>
+    </div>
+    <div class="cmp">
+      <div><b id="rfSrcLbl">원문</b><pre id="rfSrc"></pre></div>
+      <div><b>정제안 <span style="font-weight:400">— 직접 고쳐 쓸 수 있음</span></b><pre id="rfOut" contenteditable="true" spellcheck="false"></pre></div>
+    </div>
+    <p id="rfMsg"></p>
+    <div class="row2">
+      <button id="rfCopy" class="bt" disabled>복사</button>
+      <span class="sp"></span>
+      <button id="rfClose" class="bt">닫기</button>
+      <button id="rfRun" class="bt">다시 정제</button>
+      <button id="rfApply" class="bt def" disabled>적용</button>
+    </div>
+  </div>
 </dialog>
 <dialog id="cfDlg">
   <div class="dlg">
@@ -348,6 +401,7 @@ function refreshState(){
   if(on&&!ed)renderView();
   $('editBtn').hidden=!on||ed;
   $('saveBtn').hidden=$('cancelBtn').hidden=$('chkBtn').hidden=!ed;
+  $('rfBtn').hidden=!on;
   $('newBtn').hidden=ed;
   $('saveBtn').disabled=busy||!dirty()||!$('body').value.trim();
   $('delBtn').disabled=!on||busy||!cur.path||ed;
@@ -544,8 +598,8 @@ function uniquePath(t,self){
 }
 
 /* 저장: 기기에 즉시 기록 → 온라인이면 바로 GitHub 반영. 파일 이름 = 첫 줄 */
-async function save(){
-  if(!editing||$('saveBtn').disabled)return;
+async function save(opt={}){
+  if(!editing||!dirty()||!$('body').value.trim())return;
   const body=$('body').value,path=uniquePath(titleOf(body),cur.path),now=Date.now();
   const old=cur.path?db[cur.path]:null;
   if(!old){
@@ -563,9 +617,10 @@ async function save(){
   saveDb();
   LS.del('draft:'+(cur.path||'new'));LS.del('draft:'+path);
   cur={path};saved={body};LS.set('last',path);
-  editing=false;renderList();refreshState();
+  editing=!!opt.stay;renderList();refreshState();
   await sync();
-  if(!db[path]?.pend){status('저장됨');setTimeout(()=>{if(!editing&&$('status').textContent==='저장됨')status('')},2000)}
+  const msg=opt.stay?'자동 저장됨':'저장됨';
+  if(!db[path]?.pend){status(msg);setTimeout(()=>{if($('status').textContent===msg)refreshState()},2000)}
 }
 
 async function del(){
@@ -587,7 +642,7 @@ $('cfNo').addEventListener('click',()=>{$('cfDlg').close();cfResolve?.(false)});
 $('cfDlg').addEventListener('cancel',()=>cfResolve?.(false));
 
 function setMsg(t,err){$('setMsg').textContent=t;$('setMsg').className=err?'err':''}
-function openSet(){$('tok').value=cfg.tok;$('repo').value=cfg.repo;$('branch').value=cfg.branch;$('mkRepo').hidden=true;setMsg('');$('setDlg').showModal()}
+function openSet(){$('tok').value=cfg.tok;$('repo').value=cfg.repo;$('branch').value=cfg.branch;$('mkRepo').hidden=true;setMsg('');fillAi();$('setDlg').showModal()}
 $('setBtn').addEventListener('click',openSet);
 $('setClose').addEventListener('click',()=>$('setDlg').close());
 $('logout').addEventListener('click',async()=>{
@@ -629,7 +684,7 @@ async function connect(fromBoot){
     setMsg(e.net?'오프라인 — 처음 연결은 온라인에서 필요':e.status===401?'토큰이 유효하지 않음 — 복사 누락·공백·만료 여부 확인':'연결 실패 ('+(e.status||'')+'): '+e.message,true);
   }
 }
-$('setForm').addEventListener('submit',e=>{e.preventDefault();connect(false)});
+$('setForm').addEventListener('submit',e=>{e.preventDefault();if($('aiKey').value.trim()!==ai.key||$('aiStyle').value.trim()!==ai.style||$('aiModel').value.trim()!==ai.model)$('aiSave').click();connect(false)});
 $('mkRepo').addEventListener('click',async()=>{
   setMsg('저장소 생성 중…');
   try{await gh('POST','/user/repos',{name:cfg.repo,private:true,auto_init:true,description:'메모장 데이터 (비공개)'});$('mkRepo').hidden=true;await new Promise(r=>setTimeout(r,1500));connect(false)}
@@ -655,6 +710,14 @@ $('body').addEventListener('keydown',e=>{
     }
   }
 });
+/* 포커스 아웃 자동 저장: 편집 상태는 유지 */
+$('body').addEventListener('blur',e=>{
+  if(!editing||!dirty())return;
+  const to=e.relatedTarget;
+  if(to&&to.closest('#cancelBtn,#chkBtn,#rfBtn,#saveBtn,dialog'))return;
+  save({stay:true});
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&editing&&dirty())save({stay:true})});
 function startEdit(){if(!cur||editing)return;editing=true;refreshState();const b=$('body');b.focus();b.setSelectionRange(b.value.length,b.value.length)}
 async function cancelEdit(){
   if(!editing)return;
@@ -725,6 +788,106 @@ setInterval(()=>{if(cfg.owner)renderList()},60000);
 
 /* 오프라인 실행: 서비스 워커 */
 if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ── 문장 정제: Claude API로 선호 어조·문체 적용 ── */
+const DEFAULT_STYLE=`기본 문체: 전문적·간결·객관적인 업무 문체
+답변 구성: 핵심 결론 우선, 근거 및 세부사항 순서
+정확성: 사실과 의견, 확정 사항과 추정 사항 명확히 구분
+업무 문서: 공식적·중립적 표현 및 개조식·명사형 종결 우선
+기획·전략: 문제점, 개선 방향, 실행 방안 중심
+이메일·협업 메시지: 정중하고 자연스러운 표현, 메일 종결에는 현재 날짜나 안부 등을 질문
+공통 원칙: 불필요한 수식어·반복 설명·서론 최소화`;
+const TYPE={
+  auto:'글의 성격(업무 문서·기획·이메일·메모)을 스스로 판단해 그에 맞는 기준을 적용.',
+  doc:'업무 문서로 정제: 공식적·중립적 표현, 개조식·명사형 종결("~함", "~임", "~필요") 우선, 핵심 결론을 맨 앞에 배치.',
+  plan:'기획·전략 문서로 정제: "문제점 → 개선 방향 → 실행 방안" 구조로 재구성하고 각 항목은 개조식·명사형 종결.',
+  mail:'이메일·협업 메시지로 정제: 정중하고 자연스러운 존댓말 문장(개조식 강요 금지), 용건을 앞에 배치, 마지막에 상대의 안부나 일정 등을 묻는 정중한 질문 한 문장으로 마무리.',
+  note:'개인 메모 정리: 의미는 그대로 두고 중복·군더더기를 덜어 간결한 개조식으로 정돈.'
+};
+let ai={key:LS.get('aiKey',''),model:LS.get('aiModel','claude-sonnet-5-5'),style:LS.get('aiStyle',DEFAULT_STYLE)};
+let rf={type:'auto',src:'',sel:null,busy:false,ctl:null};
+function aiStateText(){$('aiState').textContent=ai.key?'· 사용 가능':'· API 키 필요'}
+function fillAi(){$('aiKey').value=ai.key;$('aiModel').value=ai.model;$('aiStyle').value=ai.style;aiStateText()}
+$('aiReset').addEventListener('click',()=>{$('aiStyle').value=DEFAULT_STYLE});
+$('aiSave').addEventListener('click',()=>{
+  ai={key:$('aiKey').value.trim(),model:$('aiModel').value.trim()||'claude-sonnet-5-5',style:$('aiStyle').value.trim()||DEFAULT_STYLE};
+  LS.set('aiKey',ai.key);LS.set('aiModel',ai.model);LS.set('aiStyle',ai.style);aiStateText();setMsg(ai.key?'정제 설정 저장됨':'정제 설정 저장됨 — API 키가 없으면 정제 불가',!ai.key);
+});
+function today(){const d=new Date();return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`}
+function sysPrompt(){
+  return `너는 한국어 문장 정제기다. 사용자의 원문을 아래 [선호 문체]에 맞게 다듬는다.
+
+[선호 문체]
+${ai.style}
+
+[이번 정제 유형]
+${TYPE[rf.type]}
+
+[반드시 지킬 것]
+- 사실·수치·날짜·고유명사·링크·결정 사항은 바꾸거나 빼거나 새로 지어내지 않는다. 원문에 없는 내용을 추가하지 않는다.
+- 확정되지 않은 내용은 추정으로 남긴다.
+- 마크다운 서식(제목 #, 목록 -, 체크리스트 - [ ] / - [x], 코드 \`\`\`)은 유지한다. 체크 상태는 바꾸지 않는다.
+- 원문 첫 줄이 제목이면 제목을 첫 줄에 유지한다.
+- 결과 본문만 출력한다. 설명·인사·머리말·따옴표·코드블록 감싸기 금지.
+- 오늘 날짜: ${today()}`;
+}
+async function refine(){
+  if(rf.busy)return;
+  if(!ai.key){$('rfMsg').textContent='API 키 필요 — 설정 → 문장 정제에서 Anthropic API 키 입력';$('rfMsg').className='err';return}
+  if(!navigator.onLine){$('rfMsg').textContent='오프라인 — 문장 정제는 인터넷 연결 필요';$('rfMsg').className='err';return}
+  rf.busy=true;rf.ctl=new AbortController();
+  $('rfOut').textContent='';$('rfApply').disabled=$('rfCopy').disabled=true;$('rfRun').disabled=true;
+  $('rfMsg').className='';$('rfMsg').textContent='정제 중…';
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:rf.ctl.signal,
+      headers:{'content-type':'application/json','x-api-key':ai.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:ai.model,max_tokens:8000,system:sysPrompt(),messages:[{role:'user',content:'<원문>\n'+rf.src+'\n</원문>'}]})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){const m=j?.error?.message||('HTTP '+r.status);throw new Error(r.status===401?'API 키가 유효하지 않음':r.status===404?'모델 이름 확인 필요: '+m:r.status===429?'요청 한도 초과 — 잠시 후 재시도':m)}
+    let out=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('').trim();
+    out=out.replace(/^<정제>\s*|\s*<\/정제>$/g,'').replace(/^<원문>\s*|\s*<\/원문>$/g,'');
+    if(!out)throw new Error('빈 결과');
+    $('rfOut').textContent=out;$('rfApply').disabled=$('rfCopy').disabled=false;
+    $('rfMsg').textContent=`정제 완료 · ${ai.model} · 내용 확인 후 적용`+(j.stop_reason==='max_tokens'?' (길이 제한으로 일부 잘림)':'');
+  }catch(e){
+    if(e.name==='AbortError')return;
+    $('rfMsg').className='err';$('rfMsg').textContent='정제 실패: '+(e.message==='Failed to fetch'?'네트워크 오류':e.message);
+  }finally{rf.busy=false;$('rfRun').disabled=false}
+}
+function openRefine(){
+  if(!cur)return;
+  const t=$('body');
+  rf.sel=null;
+  if(editing&&t.selectionEnd>t.selectionStart)rf.sel=[t.selectionStart,t.selectionEnd];
+  rf.src=rf.sel?t.value.slice(...rf.sel):t.value;
+  if(!rf.src.trim()){status('정제할 내용 없음','dirty');return}
+  $('rfSrcLbl').textContent=rf.sel?'원문 (선택한 부분)':'원문 (메모 전체)';
+  $('rfSrc').textContent=rf.src;
+  $('rfDlg').showModal();
+  if(!ai.key){$('rfOut').textContent='';$('rfMsg').className='err';$('rfMsg').textContent='API 키 필요 — 설정(⚙) → 문장 정제에서 Anthropic API 키 입력 후 저장';$('rfApply').disabled=true;return}
+  refine();
+}
+$('rfType').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  rf.type=b.dataset.v;$('rfType').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  refine();
+});
+$('rfRun').addEventListener('click',refine);
+$('rfClose').addEventListener('click',()=>{rf.ctl?.abort();rf.busy=false;$('rfDlg').close()});
+$('rfDlg').addEventListener('cancel',()=>{rf.ctl?.abort();rf.busy=false});
+$('rfCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('rfOut').innerText);$('rfMsg').textContent='복사됨'}catch{$('rfMsg').textContent='복사 실패 — 직접 선택해 복사'}});
+$('rfApply').addEventListener('click',()=>{
+  const out=$('rfOut').innerText.replace(/\n$/,'');
+  const t=$('body');
+  if(!editing){editing=true}
+  if(rf.sel)t.setRangeText(out,rf.sel[0],rf.sel[1],'select');else t.value=out;
+  $('rfDlg').close();refreshState();t.focus();
+  t.dispatchEvent(new Event('input'));
+  status('정제안 적용됨 — 확인 후 저장','dirty');
+});
+$('rfBtn').addEventListener('click',openRefine);
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='r'&&cur&&!document.querySelector('dialog[open]')){e.preventDefault();openRefine()}});
+fillAi();
 
 /* 단축키 표기: 기본 윈도우(Ctrl/Alt), 맥에서만 ⌘/⌥ */
 {const mac=/Mac|iPhone|iPad/.test((navigator.platform||'')+' '+navigator.userAgent);
