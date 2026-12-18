@@ -2,9 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>메모장</title>
-<meta name="description" content="GitHub 저장소에 저장되는 개인 메모장">
+<meta name="description" content="GitHub 저장소에 저장되는 개인 메모장. 오프라인 사용 가능.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -13,100 +13,172 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f3eee9);--mute:light-dark(#6b6460,#a59a93);--line:light-dark(#e6e1dd,#2c2420);--side:light-dark(#f7f4f1,#1a1310);--acc:#ff4a1c;--ok:#0a8f5a}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#151210,#f3eee9);--mute:light-dark(#77706b,#9d928a);--line:light-dark(#ebe6e2,#2a221e);--side:light-dark(#f7f4f1,#18120f);--card:light-dark(#fff,#211915);--acc:#ff4a1c;--ok:#0a8f5a;--r:10px}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans","Noto Sans KR",system-ui,sans-serif;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Instrument Sans","Noto Sans KR",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 button,input,textarea{font:inherit;color:inherit}
-button{cursor:pointer;border:0;border-radius:8px;padding:0 14px;min-height:40px;background:var(--side);font-weight:600}
-button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button{cursor:pointer;border:0;border-radius:var(--r);padding:0 14px;min-height:40px;background:var(--side);font-weight:600;display:inline-flex;align-items:center;gap:6px;justify-content:center;white-space:nowrap}
+button svg{width:18px;height:18px;flex:none}
+button:hover:not(:disabled){filter:brightness(.96)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button.pri{background:var(--acc);color:#fff}
 button.ghost{background:transparent;border:1px solid var(--line)}
-button:disabled{opacity:.45;cursor:default}
-input{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 12px;font-size:16px;width:100%}
+button.icon{padding:0;width:40px}
+button:disabled{opacity:.4;cursor:default}
+input{border:1px solid var(--line);background:var(--bg);border-radius:var(--r);padding:9px 12px;font-size:16px;width:100%}
+kbd{font:600 12px/1 "Instrument Sans",sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:3px 6px;background:var(--side)}
+[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
-header h1{margin:0;font:800 26px/1 "Sofia Sans Condensed","Noto Sans KR",sans-serif;letter-spacing:-.01em}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);flex:none}
+header h1{margin:0;font:800 28px/1 "Sofia Sans Condensed","Noto Sans KR",sans-serif;letter-spacing:-.01em}
 header h1 b{color:var(--acc)}
-#repoTag{font-size:13px;color:var(--mute);margin-inline-start:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#repoTag{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header .sp{flex:1}
-#menuBtn{display:none}
-#net{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--side);white-space:nowrap;min-height:0}
-#net.off{background:#3a3a3a;color:#fff}#net.pend{background:var(--acc);color:#fff}#net.ok{color:var(--ok)}
+#net{font-size:13px;min-height:32px;padding:0 12px;border-radius:999px;background:var(--side)}
+#net::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute)}
+#net.ok::before{background:var(--ok)}#net.pend::before{background:var(--acc)}#net.off::before{background:#888;box-shadow:0 0 0 2px var(--bg),0 0 0 3px #888}
+@media(max-width:560px){#repoTag{display:none}}
 </style>
 <header>
-  <button id="menuBtn" class="ghost" aria-label="메모 목록">☰</button>
   <h1>메모<b>.</b></h1>
   <span id="repoTag">연결 안 됨</span>
   <span class="sp"></span>
   <button id="net" title="지금 동기화">—</button>
-  <button id="setBtn" class="ghost">설정</button>
+  <button id="setBtn" class="ghost icon" aria-label="설정" title="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
 
 <style>
-main{flex:1;display:grid;grid-template-columns:280px minmax(0,1fr);min-height:0}
+main{flex:1;display:grid;grid-template-columns:320px minmax(0,1fr);min-height:0}
 aside{background:var(--side);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-aside .top{padding:12px;display:grid;gap:8px}
-#list{list-style:none;margin:0;padding:0 8px 12px;overflow-y:auto;flex:1}
-#list li button{width:100%;text-align:start;background:transparent;font-weight:400;padding:10px 12px;border-radius:8px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#list li button:hover{background:var(--line)}
-#list li button[aria-current=true]{background:var(--ink);color:var(--bg);font-weight:600}
-#empty{padding:12px 20px;color:var(--mute);font-size:14px}
-section.ed{display:flex;flex-direction:column;min-height:0}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
-#title{flex:1 1 240px;font:800 22px/1.2 "Sofia Sans Condensed","Noto Sans KR",sans-serif;border:0;padding:6px 0;background:transparent}
-#body{flex:1;border:0;resize:none;padding:20px 16px 40px;background:var(--bg);font:17px/1.7 "Noto Sans KR","Instrument Sans",sans-serif;width:100%;max-width:860px}
-#body:focus-visible{outline:none}
-#title[readonly],#body[readonly]{cursor:default}
-.ed.view #body{color:var(--ink)}
-.ed.editing .bar{box-shadow:inset 0 -2px 0 var(--acc)}
-#mode{font-weight:600}
-.foot{display:flex;gap:12px;justify-content:space-between;padding:8px 16px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
-#status.dirty{color:var(--acc)}#status.ok{color:var(--ok)}
-@media(max-width:760px){
-  main{grid-template-columns:minmax(0,1fr)}
-  aside{position:fixed;inset:57px 0 0 0;z-index:5;transform:translateX(-100%);transition:transform .2s;width:min(86vw,320px)}
-  aside.open{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.35)}
-  #menuBtn{display:inline-block}
-}
+aside .top{padding:14px 14px 10px;display:grid;gap:10px}
+.srch{position:relative}
+.srch svg{position:absolute;left:11px;top:50%;translate:0 -50%;width:16px;height:16px;color:var(--mute);pointer-events:none}
+.srch input{padding-left:34px;background:var(--card)}
+.lhead{display:flex;justify-content:space-between;padding:4px 20px 6px;font-size:13px;color:var(--mute);font-weight:600}
+#list{list-style:none;margin:0;padding:0 10px 16px;overflow-y:auto;flex:1;display:grid;gap:4px;align-content:start}
+#list button{width:100%;text-align:start;background:transparent;font-weight:400;padding:10px 12px;border-radius:var(--r);display:grid;gap:2px;justify-content:stretch;white-space:normal;min-height:0;border:1px solid transparent}
+#list button:hover{background:var(--card)}
+#list button[aria-current=true]{background:var(--card);border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+#list .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:6px;align-items:center}
+#list .t span:first-child{overflow:hidden;text-overflow:ellipsis}
+#list .p{font-size:13px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.45}
+#list .p.dim{font-style:italic;opacity:.75}
+.chip{font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--acc);color:#fff;flex:none}
+.chip.err{background:#b3261e}
+#empty{padding:28px 20px;color:var(--mute);font-size:14px;text-align:center}
 </style>
-<main>
-  <aside id="side">
+<main id="main">
+  <aside>
     <div class="top">
-      <button id="newBtn" class="pri">+ 새 메모</button>
-      <input id="q" type="search" placeholder="제목 검색" aria-label="제목 검색">
+      <button id="newBtn" class="pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>새 메모</button>
+      <div class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="제목·내용 검색" aria-label="메모 검색"></div>
     </div>
+    <div class="lhead"><span id="lcount">메모 0</span><span>제목순</span></div>
     <ul id="list"></ul>
     <div id="empty">메모 없음</div>
   </aside>
-  <section class="ed">
-    <div class="bar">
-      <input id="title" placeholder="제목" aria-label="제목" autocomplete="off">
-      <button id="editBtn" class="pri" hidden>편집</button>
-      <button id="saveBtn" class="pri" hidden disabled>저장</button>
-      <button id="cancelBtn" class="ghost" hidden>취소</button>
-      <button id="delBtn" class="ghost" disabled>삭제</button>
+
+<style>
+section.ed{display:flex;flex-direction:column;min-height:0;background:var(--bg)}
+.bar{display:flex;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);flex:none}
+.bar .sp{flex:1}
+#backBtn{display:none}
+.ed.editing .bar{box-shadow:inset 0 -2px 0 var(--acc)}
+.pane{flex:1;overflow-y:auto;min-height:0}
+.col{max-width:780px;margin:0 auto;padding:28px 28px 80px;display:flex;flex-direction:column;min-height:100%}
+#title{font:800 clamp(28px,4vw,40px)/1.15 "Sofia Sans Condensed","Noto Sans KR",sans-serif;border:0;padding:0;background:transparent;border-radius:0}
+#title:read-only{cursor:default}
+#title:focus-visible{outline:none}
+#meta{font-size:13px;color:var(--mute);margin:8px 0 22px;display:flex;gap:12px;flex-wrap:wrap}
+#mode{font-weight:600}.ed.editing #mode{color:var(--acc)}
+#body{flex:1;border:0;resize:none;padding:0;background:transparent;font:17px/1.8 "Noto Sans KR","Instrument Sans",sans-serif;width:100%;min-height:50vh}
+#body:focus-visible{outline:none}
+#view{font:17px/1.8 "Noto Sans KR","Instrument Sans",sans-serif;overflow-wrap:anywhere;cursor:text;flex:1}
+#view>:first-child{margin-top:0}
+#view h1,#view h2,#view h3{font-family:"Sofia Sans Condensed","Noto Sans KR",sans-serif;font-weight:800;line-height:1.2;margin:1.4em 0 .5em}
+#view h1{font-size:30px}#view h2{font-size:24px}#view h3{font-size:20px}
+#view p{margin:0 0 1em}
+#view ul,#view ol{margin:0 0 1em;padding-left:1.4em}
+#view li.task{list-style:none;margin-left:-1.4em}
+#view li.task input{width:auto;margin:0 8px 0 0;accent-color:var(--acc);vertical-align:-2px}
+#view li.task.done{color:var(--mute);text-decoration:line-through}
+#view blockquote p{margin:0}
+#view blockquote{margin:0 0 1em;padding:4px 16px;border-left:3px solid var(--acc);color:var(--mute)}
+#view code{font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--side);padding:2px 5px;border-radius:5px}
+#view pre{background:var(--side);padding:14px 16px;border-radius:var(--r);overflow-x:auto;margin:0 0 1em}
+#view pre code{padding:0;background:none}
+#view hr{border:0;border-top:1px solid var(--line);margin:1.6em 0}
+#view a{color:var(--acc)}
+#view .ph{color:var(--mute)}
+.foot{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:8px 16px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);font-size:13px;color:var(--mute);flex:none}
+#status.dirty{color:var(--acc);font-weight:600}#status.ok{color:var(--ok)}
+.hint{display:flex;gap:6px;align-items:center}
+@media(max-width:760px){.hint{display:none}}
+
+#welcome{flex:1;display:grid;place-items:center;padding:32px;text-align:center;overflow-y:auto}
+#welcome .in{max-width:420px;display:grid;gap:14px;justify-items:center}
+#welcome .mark{width:88px;height:88px}
+#welcome h2{margin:0;font:800 34px/1.1 "Sofia Sans Condensed","Noto Sans KR",sans-serif}
+#welcome p{margin:0;color:var(--mute)}
+#welcome dl{display:grid;grid-template-columns:auto auto;gap:8px 14px;margin:10px 0 0;font-size:14px;text-align:start;align-items:center}
+#welcome dd{margin:0;color:var(--mute)}
+
+@media(max-width:760px){
+  main{grid-template-columns:minmax(0,1fr)}
+  main.open aside{display:none}
+  main:not(.open) section.ed{display:none}
+  #backBtn{display:inline-flex}
+  .col{padding:20px 18px 60px}
+}
+</style>
+  <section class="ed" id="ed">
+    <div id="welcome">
+      <div class="in">
+        <svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="96" fill="#ff4a1c"/><rect x="128" y="104" width="256" height="304" rx="24" fill="#fff"/><rect x="168" y="172" width="176" height="20" rx="10" fill="#120d0b"/><rect x="168" y="232" width="176" height="20" rx="10" fill="#120d0b"/><rect x="168" y="292" width="112" height="20" rx="10" fill="#120d0b"/></svg>
+        <h2 id="wTitle">메모를 고르거나 새로 시작</h2>
+        <p id="wText">모든 메모는 GitHub 비공개 저장소에 커밋으로 남고, 오프라인에서도 작성됩니다.</p>
+        <button id="wNew" class="pri">새 메모 작성</button>
+        <dl><dt><kbd>Ctrl/⌘</kbd> <kbd>S</kbd></dt><dd>저장</dd><dt><kbd>Ctrl/⌘</kbd> <kbd>E</kbd></dt><dd>편집</dd><dt><kbd>Esc</kbd></dt><dd>편집 취소</dd><dt><kbd>Alt</kbd> <kbd>N</kbd></dt><dd>새 메모</dd></dl>
+      </div>
     </div>
-    <textarea id="body" placeholder="내용을 입력하세요. Ctrl/⌘ + S 로 GitHub에 저장됩니다." aria-label="본문"></textarea>
-    <div class="foot"><span><span id="mode"></span> <span id="status">설정에서 GitHub 연결 필요</span></span><span id="count">0자</span></div>
+    <div class="bar" id="bar" hidden>
+      <button id="backBtn" class="ghost icon" aria-label="목록으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg></button>
+      <span class="sp"></span>
+      <button id="editBtn" class="pri" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>편집</button>
+      <button id="cancelBtn" class="ghost" hidden>취소</button>
+      <button id="saveBtn" class="pri" hidden disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>저장</button>
+      <button id="delBtn" class="ghost icon" aria-label="삭제" title="삭제" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>
+    </div>
+    <div class="pane" id="pane" hidden>
+      <div class="col">
+        <input id="title" placeholder="제목" aria-label="제목" autocomplete="off">
+        <div id="meta"><span id="mode"></span><span id="count">0자</span></div>
+        <div id="view" tabindex="0" aria-label="본문 (두 번 눌러 편집)"></div>
+        <textarea id="body" placeholder="내용 입력 — 마크다운 지원: # 제목, - 목록, - [ ] 할 일, **굵게**, `코드`" aria-label="본문" hidden></textarea>
+      </div>
+    </div>
+    <div class="foot"><span id="status">설정에서 GitHub 연결 필요</span><span class="hint"><kbd>Ctrl/⌘ S</kbd> 저장 <kbd>Ctrl/⌘ E</kbd> 편집</span></div>
   </section>
 </main>
 
 <style>
-dialog{border:0;border-radius:14px;padding:0;width:min(520px,92vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}
-dialog::backdrop{background:rgba(0,0,0,.45)}
-.dlg{padding:22px;display:grid;gap:14px}
-.dlg h2{margin:0;font:800 26px/1.1 "Sofia Sans Condensed","Noto Sans KR",sans-serif}
-.dlg label{display:grid;gap:4px;font-size:14px;font-weight:600}
+dialog{border:0;border-radius:16px;padding:0;width:min(520px,92vw);background:var(--bg);color:var(--ink);box-shadow:0 24px 70px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,6,4,.55);backdrop-filter:blur(2px)}
+.dlg{padding:24px;display:grid;gap:16px}
+.dlg h2{margin:0;font:800 28px/1.1 "Sofia Sans Condensed","Noto Sans KR",sans-serif}
+.dlg label{display:grid;gap:5px;font-size:14px;font-weight:600}
 .dlg small{color:var(--mute);font-weight:400;font-size:13px}
 .dlg .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.dlg .row .sp{flex:1}
 .dlg .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-#setMsg,#cfMsg{font-size:14px;margin:0}
-#setMsg.err{color:var(--acc)}
+#setMsg,#cfMsg{font-size:14px;margin:0;min-height:1em}
+#setMsg.err{color:var(--acc);font-weight:600}
 .dlg a{color:var(--acc)}
 </style>
 <dialog id="setDlg">
@@ -114,7 +186,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <h2>GitHub 연결</h2>
     <label>개인 액세스 토큰 (PAT)
       <input id="tok" type="password" autocomplete="off" placeholder="github_pat_… 또는 ghp_…">
-      <small>이 브라우저에만 저장됨. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Fine-grained 토큰 발급</a> — 메모 저장소에 Contents 읽기/쓰기 권한 부여.</small>
+      <small>이 브라우저에만 저장. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Fine-grained 토큰 발급</a> — 메모 저장소에 Contents 읽기·쓰기 권한.</small>
     </label>
     <div class="two">
       <label>저장소 이름<input id="repo" value="memo-notes"></label>
@@ -122,8 +194,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     </div>
     <p id="setMsg"></p>
     <div class="row">
-      <button type="button" id="mkRepo" class="ghost" hidden>비공개 저장소 생성</button>
       <button type="button" id="logout" class="ghost">토큰 삭제</button>
+      <span class="sp"></span>
+      <button type="button" id="mkRepo" class="ghost" hidden>비공개 저장소 생성</button>
       <button type="button" id="setClose" class="ghost">닫기</button>
       <button type="submit" class="pri">연결</button>
     </div>
@@ -181,7 +254,13 @@ function status(t,c=''){const s=$('status');s.textContent=t;s.className=c}
 function dirty(){return cur!==null&&($('title').value!==saved.title||$('body').value!==saved.body)}
 function refreshState(){
   const on=!!cfg.owner&&cur!==null,ed=on&&editing;
-  $('title').readOnly=$('body').readOnly=!ed;
+  $('welcome').hidden=on;$('bar').hidden=$('pane').hidden=!on;
+  $('main').classList.toggle('open',on&&openMobile);
+  $('wTitle').textContent=cfg.owner?'메모를 고르거나 새로 시작':'GitHub 연결 필요';
+  $('wNew').textContent=cfg.owner?'새 메모 작성':'연결 설정 열기';
+  $('title').readOnly=!ed;
+  $('body').hidden=!ed;$('view').hidden=ed;
+  if(on&&!ed)renderView();
   $('editBtn').hidden=!on||ed;
   $('saveBtn').hidden=$('cancelBtn').hidden=!ed;
   $('delBtn').hidden=ed;
@@ -189,34 +268,84 @@ function refreshState(){
   $('saveBtn').disabled=busy||!dirty();
   $('cancelBtn').disabled=busy;
   $('delBtn').disabled=!on||busy||!cur.path;
-  const sec=document.querySelector('.ed');sec.classList.toggle('editing',ed);sec.classList.toggle('view',on&&!ed);
-  $('mode').textContent=on?(ed?'편집 중 ·':'보기 ·'):'';
-  $('count').textContent=$('body').value.length.toLocaleString()+'자';
+  $('ed').classList.toggle('editing',ed);
+  $('mode').textContent=on?(ed?'편집 중':'보기'):'';
+  const v=$('body').value;
+  $('count').textContent=v.length.toLocaleString()+'자 · '+(v?v.split('\n').length:0)+'줄';
   if(on&&!busy){
     const n=cur.path&&db[cur.path];
     if(dirty())status('변경됨 — 저장 필요','dirty');
     else if(n?.err)status('동기화 실패: '+n.err,'dirty');
     else if(n?.pend)status('기기에 저장됨 · GitHub 반영 대기','dirty');
     else status(cur.path?'저장됨':'새 메모',cur.path?'ok':'');
-  }
+  }else if(!on&&!busy)status(cfg.owner?(online?'연결됨':'오프라인 — 기기에 저장된 메모로 작업'):'설정에서 GitHub 연결 필요');
   netBadge();
 }
+let openMobile=false;
+function showEd(v){openMobile=v;$('main').classList.toggle('open',v&&cur!==null)}
 
+/* 마크다운 → HTML (외부 라이브러리 없이, 오프라인 동작) */
+const esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function inl(t){
+  const codes=[];
+  t=esc(t).replace(/`([^`]+)`/g,(_,c)=>(codes.push(c),'\u0000'+(codes.length-1)+'\u0000'));
+  t=t.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^*\s][^*]*?)\*/g,'$1<em>$2</em>').replace(/~~(.+?)~~/g,'<del>$1</del>')
+     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>')
+     .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g,'$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  return t.replace(/\u0000(\d+)\u0000/g,(_,i)=>'<code>'+codes[i]+'</code>');
+}
+function md(src){
+  const L=src.replace(/\r/g,'').split('\n'),out=[];let i=0;
+  while(i<L.length){
+    let l=L[i];
+    if(/^```/.test(l)){const buf=[];i++;while(i<L.length&&!/^```/.test(L[i]))buf.push(esc(L[i++]));i++;out.push('<pre><code>'+buf.join('\n')+'</code></pre>');continue}
+    let m;
+    if(m=l.match(/^(#{1,3})\s+(.*)/)){out.push(`<h${m[1].length}>${inl(m[2])}</h${m[1].length}>`);i++;continue}
+    if(/^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/.test(l)){out.push('<hr>');i++;continue}
+    if(/^>\s?/.test(l)){const buf=[];while(i<L.length&&/^>\s?/.test(L[i]))buf.push(inl(L[i++].replace(/^>\s?/,'')));out.push('<blockquote><p>'+buf.join('<br>')+'</p></blockquote>');continue}
+    if(/^\s*([-*+]|\d+[.)])\s+/.test(l)){
+      const ol=/^\s*\d/.test(l),buf=[];
+      while(i<L.length&&/^\s*([-*+]|\d+[.)])\s+/.test(L[i])){
+        const t=L[i].replace(/^\s*([-*+]|\d+[.)])\s+/,''),k=t.match(/^\[( |x|X)\]\s*(.*)/);
+        buf.push(k?`<li class="task${k[1]===' '?'':' done'}"><label><input type="checkbox" data-line="${i}"${k[1]===' '?'':' checked'}>${inl(k[2])}</label></li>`:'<li>'+inl(t)+'</li>');i++;
+      }
+      out.push((ol?'<ol>':'<ul>')+buf.join('')+(ol?'</ol>':'</ul>'));continue;
+    }
+    if(!l.trim()){i++;continue}
+    const buf=[];
+    while(i<L.length&&L[i].trim()&&!/^(```|#{1,3}\s|>|\s*([-*+]|\d+[.)])\s+)/.test(L[i]))buf.push(inl(L[i++]));
+    if(!buf.length){buf.push(inl(L[i++]))}
+    out.push('<p>'+buf.join('<br>')+'</p>');
+  }
+  return out.join('');
+}
+function renderView(){const v=$('body').value;$('view').innerHTML=v.trim()?md(v):'<p class="ph">내용 없음 — 두 번 눌러 편집</p>'}
+
+function preview(n){
+  if(!n.loaded)return null;
+  return n.body.replace(/```[\s\S]*?```/g,' ').replace(/^#+\s*|[*_`>~]|\[( |x|X)\]|^\s*[-+]\s+/gm,'').replace(/\s+/g,' ').trim().slice(0,140);
+}
 function renderList(){
   const q=$('q').value.trim().toLowerCase();
-  const rows=live().filter(n=>nameOf(n.path).toLowerCase().includes(q)).sort((a,b)=>nameOf(b.path).localeCompare(nameOf(a.path),'ko'));
+  const rows=live().filter(n=>!q||nameOf(n.path).toLowerCase().includes(q)||(n.loaded&&n.body.toLowerCase().includes(q))).sort((a,b)=>nameOf(b.path).localeCompare(nameOf(a.path),'ko'));
   const ul=$('list');ul.textContent='';
   for(const n of rows){
     const li=document.createElement('li'),b=document.createElement('button');
-    b.textContent=(n.pend?'● ':'')+nameOf(n.path);
-    if(!n.loaded&&!online)b.style.opacity=.5;
-    b.title=n.err?'동기화 실패: '+n.err:n.pend?'GitHub 반영 대기':(!n.loaded?'아직 기기에 없음 (온라인에서 열기 필요)':'');
+    const t=document.createElement('span');t.className='t';
+    const nm=document.createElement('span');nm.textContent=nameOf(n.path);t.append(nm);
+    if(n.err||n.pend){const c=document.createElement('span');c.className='chip'+(n.err?' err':'');c.textContent=n.err?'충돌':'대기';t.append(c)}
+    const p=document.createElement('span'),pv=preview(n);
+    p.className='p'+(pv?'':' dim');p.textContent=pv??(online?'열어서 불러오기':'오프라인 — 아직 기기에 없음');
+    if(pv==='')p.textContent='내용 없음';
+    b.append(t,p);
+    b.title=n.err?'동기화 실패: '+n.err:n.pend?'GitHub 반영 대기':'';
     b.setAttribute('aria-current',String(cur?.path===n.path));
     b.addEventListener('click',()=>openNote(n.path));
     li.append(b);ul.append(li);
   }
+  $('lcount').textContent='메모 '+live().length+(q?` · 검색 ${rows.length}`:'');
   $('empty').hidden=rows.length>0;
-  $('empty').textContent=cfg.owner?(live().length?'검색 결과 없음':'메모 없음'):'GitHub 연결 필요';
+  $('empty').textContent=cfg.owner?(live().length?'검색 결과 없음':'아직 메모가 없습니다'):'GitHub 연결 필요';
 }
 
 /* 원격 목록과 로컬 DB 병합 */
@@ -232,6 +361,16 @@ async function loadList(){
   }
   for(const p of Object.keys(db)){const n=db[p];if(!n.pend&&!remote.has(p))delete db[p]}
   saveDb();renderList();
+  prefetch();
+}
+/* 미리보기·오프라인 열람용으로 본문을 백그라운드에서 받아 둠 */
+let prefetching=false;
+async function prefetch(){
+  if(prefetching)return;prefetching=true;
+  try{for(const n of Object.values(db)){
+    if(n.loaded||n.pend||!online)continue;
+    try{const j=await gh('GET',`${R()}/contents/${pathURL(n.path)}?ref=${encodeURIComponent(cfg.branch)}`);if(db[n.path]===n&&!n.pend){n.body=dec(j.content);n.sha=j.sha;n.loaded=true;saveDb();renderList()}}catch(e){if(e.net)break}
+  }}finally{prefetching=false}
 }
 
 /* 대기 중인 변경을 GitHub에 반영 */
@@ -271,7 +410,7 @@ async function guard(){
 }
 
 async function openNote(path){
-  if(cur?.path===path)return closeSide();
+  if(cur?.path===path)return showEd(true);
   if(!await guard())return;
   const n=db[path];if(!n)return;
   if(!n.pend&&(!n.loaded||online)){
@@ -289,7 +428,7 @@ async function openNote(path){
   const draft=LS.get('draft:'+path,null);
   $('body').value=draft!==null&&draft!==n.body?draft:n.body;
   editing=dirty();LS.set('last',path);
-  renderList();refreshState();closeSide();
+  openMobile=true;renderList();refreshState();
   if(editing)status('이 브라우저의 미저장 초안 복원됨','dirty');
 }
 
@@ -299,7 +438,7 @@ async function newNote(){
   if(!await guard())return;
   cur={path:null};saved={title:'',body:''};
   $('title').value='메모 '+stamp();$('body').value='';
-  editing=true;renderList();refreshState();closeSide();$('body').focus();
+  editing=true;openMobile=true;renderList();refreshState();$('body').focus();
 }
 const fname=t=>(t.trim().replace(/[\\/:*?"<>|#%\x00-\x1f]/g,'-').replace(/\s+/g,' ').slice(0,100)||'제목 없음')+'.md';
 
@@ -335,7 +474,7 @@ async function del(){
   const n=db[cur.path];
   if(n){if(!n.sha&&!n.from)delete db[cur.path];else{n.pend='del';n.err=null}}
   saveDb();LS.del('draft:'+cur.path);LS.del('last');
-  cur=null;editing=false;saved={title:'',body:''};$('title').value='';$('body').value='';
+  cur=null;editing=false;openMobile=false;saved={title:'',body:''};$('title').value='';$('body').value='';
   renderList();refreshState();status(online?'삭제 중…':'삭제됨 · GitHub 반영 대기');
   await sync();
   if(online&&!pending())status('삭제됨');
@@ -371,8 +510,13 @@ async function connect(fromBoot){
     const u=await gh('GET','/user');
     const changed=cfg.owner!==u.login;cfg.owner=u.login;
     try{await gh('GET',R())}catch(e){
-      if(e.status===404){$('mkRepo').hidden=false;if(!$('setDlg').open)$('setDlg').showModal();return setMsg(`${cfg.owner}/${cfg.repo} 저장소 없음 — 생성하거나 이름 수정`,true)}
+      if(e.status===404){$('mkRepo').hidden=false;if(!$('setDlg').open)$('setDlg').showModal();return setMsg(`${cfg.owner}/${cfg.repo}에 접근 불가 — ① 토큰 발급 시 Repository access에 '${cfg.repo}'가 선택되지 않았거나 ② 저장소 이름이 다름. 토큰 설정 확인 필요`,true)}
       throw e;
+    }
+    /* 내용 읽기·쓰기 권한 확인 */
+    try{await gh('GET',`${R()}/contents/${DIR}?ref=${encodeURIComponent(cfg.branch)}`)}catch(e){
+      if(e.status===403){if(!$('setDlg').open)$('setDlg').showModal();return setMsg(`토큰 권한 부족 — Permissions에서 Contents를 'Read and write'로 설정한 토큰 필요`,true)}
+      if(e.status!==404&&e.status!==409)throw e;
     }
     LS.set('tok',cfg.tok);LS.set('repo',cfg.repo);LS.set('branch',cfg.branch);LS.set('owner',cfg.owner);
     if(changed||!fromBoot)enter();
@@ -384,7 +528,7 @@ async function connect(fromBoot){
     if(e.net&&cfg.owner){$('setDlg').close();enter();status('오프라인 — 기기에 저장된 메모로 작업합니다');return}
     if(!fromBoot)cfg.owner='';
     if(!$('setDlg').open)$('setDlg').showModal();
-    setMsg(e.net?'오프라인 — 처음 연결은 온라인에서 필요합니다':e.status===401?'토큰이 유효하지 않습니다':'연결 실패: '+e.message,true);
+    setMsg(e.net?'오프라인 — 처음 연결은 온라인에서 필요합니다':e.status===401?'토큰이 유효하지 않음 — 복사 시 앞뒤 누락·공백 여부, 만료 여부 확인':'연결 실패 ('+(e.status||'')+'): '+e.message,true);
   }
 }
 $('setForm').addEventListener('submit',e=>{e.preventDefault();connect(false)});
@@ -407,13 +551,14 @@ async function cancelEdit(){
   if(dirty()&&!await ask('편집 취소','저장하지 않은 변경 사항을 버립니다.','버리기'))return;
   LS.del('draft:'+(cur.path||'new'));
   editing=false;
-  if(!cur.path){cur=null;$('title').value='';$('body').value='';status('취소됨')}
+  if(!cur.path){cur=null;openMobile=false;$('title').value='';$('body').value='';status('취소됨')}
   else{$('title').value=saved.title;$('body').value=saved.body}
   renderList();refreshState();
 }
 addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save()}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='e'){e.preventDefault();startEdit()}
+  else if(e.altKey&&e.code==='KeyN'){e.preventDefault();newNote()}
   else if(e.key==='Escape'&&editing&&!document.querySelector('dialog[open]')){e.preventDefault();cancelEdit()}
 });
 $('editBtn').addEventListener('click',startEdit);
@@ -424,8 +569,19 @@ $('delBtn').addEventListener('click',del);
 $('newBtn').addEventListener('click',newNote);
 $('q').addEventListener('input',renderList);
 $('net').addEventListener('click',async()=>{if(!cfg.owner)return openSet();await sync();if(online)try{await loadList()}catch{}refreshState()});
-function closeSide(){$('side').classList.remove('open')}
-$('menuBtn').addEventListener('click',()=>$('side').classList.toggle('open'));
+$('backBtn').addEventListener('click',async()=>{if(editing&&dirty()&&!await ask('저장 안 된 변경','변경 사항을 버리고 목록으로 갈까요?','버리기'))return;if(editing){editing=false;if(!cur.path)cur=null;else{$('title').value=saved.title;$('body').value=saved.body}LS.del('draft:'+(cur?.path||'new'))}showEd(false);renderList();refreshState()});
+$('wNew').addEventListener('click',()=>cfg.owner?newNote():openSet());
+$('view').addEventListener('dblclick',e=>{if(!e.target.closest('a,input'))startEdit()});
+$('view').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target===$('view')){e.preventDefault();startEdit()}});
+/* 보기 모드에서 할 일 체크 → 즉시 저장 */
+$('view').addEventListener('change',async e=>{
+  const c=e.target.closest('input[data-line]');if(!c||!cur?.path)return;
+  const L=$('body').value.split('\n'),i=+c.dataset.line;
+  L[i]=L[i].replace(/\[( |x|X)\]/,c.checked?'[x]':'[ ]');
+  const body=L.join('\n'),n=db[cur.path];
+  $('body').value=body;saved.body=body;Object.assign(n,{body,pend:'put',err:null});saveDb();
+  renderList();refreshState();await sync();
+});
 addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=''}});
 addEventListener('online',()=>{online=true;if(cfg.owner)sync().then(()=>loadList()).catch(()=>{}).finally(refreshState)});
 addEventListener('offline',()=>{online=false;refreshState()});
