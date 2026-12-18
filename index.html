@@ -117,7 +117,7 @@ button.tx:hover:not(:disabled){color:var(--acc)}
       <button id="sideBtn" aria-label="사이드바 보기/가리기" title="사이드바"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M9 4.5v15"/></svg></button>
       <span class="mtitle" id="mtitle">메모</span>
       <span class="sp"></span>
-      <button id="delBtn" aria-label="삭제" title="삭제" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.5 6.5l.9 12.6a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg></button>
+      <button id="delBtn" aria-label="삭제" title="삭제 (Ctrl+Delete)" data-t="삭제|M+Delete" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.5 6.5l.9 12.6a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg></button>
     </div>
     <div class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="q" type="search" placeholder="검색" aria-label="메모 검색"></div>
     <div id="list"></div>
@@ -192,17 +192,17 @@ button.tx:hover:not(:disabled){color:var(--acc)}
       <span id="status"></span>
       <span class="sp"></span>
       <button id="chkBtn" aria-label="체크리스트" title="체크리스트 삽입" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="5.5" cy="7" r="2.2"/><circle cx="5.5" cy="17" r="2.2"/><path d="M10.5 7H20M10.5 17H20"/></svg></button>
-      <button id="cancelBtn" class="tx" style="color:var(--mute)" hidden>취소</button>
-      <button id="saveBtn" class="tx" hidden disabled>저장</button>
-      <button id="editBtn" aria-label="편집" title="편집 (⌘E)" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="m14.5 7.5 3 3"/></svg></button>
-      <button id="newBtn" aria-label="새로운 메모" title="새로운 메모 (⌥N)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V12"/><path d="M18.4 3.6a1.9 1.9 0 0 1 2.7 2.7L13 14.4l-3.6.9.9-3.6z"/></svg></button>
+      <button id="cancelBtn" class="tx" style="color:var(--mute)" title="편집 취소 (Esc)" hidden>취소</button>
+      <button id="saveBtn" class="tx" title="저장 (Ctrl+S)" data-t="저장|M+S" hidden disabled>저장</button>
+      <button id="editBtn" aria-label="편집" title="편집 (Ctrl+E)" data-t="편집|M+E" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="m14.5 7.5 3 3"/></svg></button>
+      <button id="newBtn" aria-label="새로운 메모" title="새로운 메모 (Alt+N)" data-t="새로운 메모|A+N"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V12"/><path d="M18.4 3.6a1.9 1.9 0 0 1 2.7 2.7L13 14.4l-3.6.9.9-3.6z"/></svg></button>
     </div>
     <div id="welcome">
       <div class="in">
         <strong id="wTitle">메모 없음</strong>
         <span id="wText">왼쪽에서 메모를 선택하거나 새로운 메모를 작성합니다.</span>
         <button id="wBtn">새로운 메모</button>
-        <div class="k"><kbd>⌘/Ctrl S</kbd> 저장 · <kbd>⌘/Ctrl E</kbd> 편집 · <kbd>Esc</kbd> 취소 · <kbd>⌥/Alt N</kbd> 새 메모</div>
+        <div class="k"><kbd data-k="A+N">Alt+N</kbd> 새 메모 · <kbd data-k="M+E">Ctrl+E</kbd> 편집 · <kbd data-k="M+S">Ctrl+S</kbd> 저장<br><kbd>Esc</kbd> 편집 취소 · <kbd data-k="M+Delete">Ctrl+Delete</kbd> 삭제</div>
       </div>
     </div>
     <div class="pane" id="pane" hidden>
@@ -726,6 +726,11 @@ setInterval(()=>{if(cfg.owner)renderList()},60000);
 /* 오프라인 실행: 서비스 워커 */
 if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
+/* 단축키 표기: 기본 윈도우(Ctrl/Alt), 맥에서만 ⌘/⌥ */
+{const mac=/Mac|iPhone|iPad/.test((navigator.platform||'')+' '+navigator.userAgent);
+ const f=k=>k.replace('M+',mac?'⌘':'Ctrl+').replace('A+',mac?'⌥':'Alt+');
+ document.querySelectorAll('[data-k]').forEach(e=>e.textContent=f(e.dataset.k));
+ document.querySelectorAll('[data-t]').forEach(e=>{const[a,b]=e.dataset.t.split('|');e.title=`${a} (${f(b)})`});}
 /* 시작 */
 renderList();refreshState();
 if(cfg.tok&&cfg.owner){$('tok').value=cfg.tok;$('repo').value=cfg.repo;$('branch').value=cfg.branch;enter();connect(true)}
