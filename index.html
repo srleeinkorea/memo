@@ -3,31 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>메모장</title>
-<meta name="description" content="GitHub 저장소에 저장되는 개인 메모장. 오프라인 사용 가능.">
+<title>메모</title>
+<meta name="description" content="GitHub 저장소에 저장되는 macOS 메모 스타일 개인 메모장. 오프라인 사용 가능.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#ff4a1c">
+<meta name="theme-color" content="#f6f5f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1e1e1e" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#151210,#f3eee9);--mute:light-dark(#77706b,#9d928a);--line:light-dark(#ebe6e2,#2a221e);--side:light-dark(#f7f4f1,#18120f);--card:light-dark(#fff,#211915);--acc:#ff4a1c;--ok:#0a8f5a;--r:10px}
+:root{
+  color-scheme:light dark;
+  --win:light-dark(#ffffff,#1e1e1e);
+  --side:light-dark(#ebeae8,#2b2a29);
+  --sideSel:light-dark(#d7d6d3,#3e3d3b);
+  --ink:light-dark(#1d1d1f,#f2f2f4);
+  --ink2:light-dark(#3c3c43,#d1d1d6);
+  --mute:light-dark(#8a8a8e,#8e8e93);
+  --line:light-dark(#e5e5e5,#363636);
+  --hover:light-dark(rgba(0,0,0,.055),rgba(255,255,255,.07));
+  --sel:light-dark(#f8d84c,#8f7121);
+  --selSoft:light-dark(#efece6,#333230);
+  --acc:light-dark(#c99a00,#e9b92c);
+  --accFill:#f3c623;
+  --red:#ff3b30;
+  --sys:-apple-system,BlinkMacSystemFont,"SF Pro Text","Apple SD Gothic Neo","Noto Sans KR","Segoe UI",sans-serif;
+}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Instrument Sans","Noto Sans KR",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+body{margin:0;background:var(--win);color:var(--ink);font:14px/1.45 var(--sys);-webkit-font-smoothing:antialiased;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 button,input,textarea{font:inherit;color:inherit}
-button{cursor:pointer;border:0;border-radius:var(--r);padding:0 14px;min-height:40px;background:var(--side);font-weight:600;display:inline-flex;align-items:center;gap:6px;justify-content:center;white-space:nowrap}
-button svg{width:18px;height:18px;flex:none}
-button:hover:not(:disabled){filter:brightness(.96)}
-button:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-button.pri{background:var(--acc);color:#fff}
-button.ghost{background:transparent;border:1px solid var(--line)}
-button.icon{padding:0;width:40px}
-button:disabled{opacity:.4;cursor:default}
-input{border:1px solid var(--line);background:var(--bg);border-radius:var(--r);padding:9px 12px;font-size:16px;width:100%}
-kbd{font:600 12px/1 "Instrument Sans",sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:3px 6px;background:var(--side)}
+button{cursor:pointer;border:0;background:transparent;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:0 8px;color:var(--mute);white-space:nowrap}
+button:hover:not(:disabled){background:var(--hover);color:var(--ink2)}
+button:disabled{opacity:.35;cursor:default}
+button svg{width:19px;height:19px;flex:none}
+button.tx{color:var(--acc);font-weight:600;font-size:14px}
+button.tx:hover:not(:disabled){color:var(--acc)}
+:focus-visible{outline:2px solid var(--accFill);outline-offset:1px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -35,170 +48,212 @@ kbd{font:600 12px/1 "Instrument Sans",sans-serif;border:1px solid var(--line);bo
 <body>
 
 <style>
-header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);flex:none}
-header h1{margin:0;font:800 28px/1 "Sofia Sans Condensed","Noto Sans KR",sans-serif;letter-spacing:-.01em}
-header h1 b{color:var(--acc)}
-#repoTag{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-header .sp{flex:1}
-#net{font-size:13px;min-height:32px;padding:0 12px;border-radius:999px;background:var(--side)}
-#net::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute)}
-#net.ok::before{background:var(--ok)}#net.pend::before{background:var(--acc)}#net.off::before{background:#888;box-shadow:0 0 0 2px var(--bg),0 0 0 3px #888}
-@media(max-width:560px){#repoTag{display:none}}
-</style>
-<header>
-  <h1>메모<b>.</b></h1>
-  <span id="repoTag">연결 안 됨</span>
-  <span class="sp"></span>
-  <button id="net" title="지금 동기화">—</button>
-  <button id="setBtn" class="ghost icon" aria-label="설정" title="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-</header>
+#app{height:100%;display:grid;grid-template-columns:220px 320px minmax(0,1fr)}
+#app.noside{grid-template-columns:0 320px minmax(0,1fr)}
+#app.noside #side{visibility:hidden}
 
-<style>
-main{flex:1;display:grid;grid-template-columns:320px minmax(0,1fr);min-height:0}
-aside{background:var(--side);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-aside .top{padding:14px 14px 10px;display:grid;gap:10px}
-.srch{position:relative}
-.srch svg{position:absolute;left:11px;top:50%;translate:0 -50%;width:16px;height:16px;color:var(--mute);pointer-events:none}
-.srch input{padding-left:34px;background:var(--card)}
-.lhead{display:flex;justify-content:space-between;padding:4px 20px 6px;font-size:13px;color:var(--mute);font-weight:600}
-#list{list-style:none;margin:0;padding:0 10px 16px;overflow-y:auto;flex:1;display:grid;gap:4px;align-content:start}
-#list button{width:100%;text-align:start;background:transparent;font-weight:400;padding:10px 12px;border-radius:var(--r);display:grid;gap:2px;justify-content:stretch;white-space:normal;min-height:0;border:1px solid transparent}
-#list button:hover{background:var(--card)}
-#list button[aria-current=true]{background:var(--card);border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
-#list .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:6px;align-items:center}
-#list .t span:first-child{overflow:hidden;text-overflow:ellipsis}
-#list .p{font-size:13px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.45}
-#list .p.dim{font-style:italic;opacity:.75}
-.chip{font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--acc);color:#fff;flex:none}
-.chip.err{background:#b3261e}
-#empty{padding:28px 20px;color:var(--mute);font-size:14px;text-align:center}
+/* 폴더 사이드바 */
+#side{background:var(--side);display:flex;flex-direction:column;border-right:1px solid var(--line);overflow:hidden}
+.lights{display:flex;gap:8px;padding:16px 18px 10px}
+.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.15)}
+.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.sect{font-size:11px;font-weight:600;color:var(--mute);padding:14px 20px 4px}
+.folder{margin:0 10px;display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:7px;background:var(--sideSel);color:var(--ink);font-weight:500;cursor:default}
+.folder svg{width:17px;height:17px;color:var(--acc);flex:none}
+.folder .n{margin-left:auto;color:var(--mute);font-weight:400;font-size:13px}
+#repoTag{padding:6px 20px;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sfoot{margin-top:auto;padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:4px}
+#net{font-size:12px;color:var(--mute);gap:6px;padding:0 8px}
+#net::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--mute)}
+#net.ok::before{background:#34c759}#net.pend::before{background:var(--accFill)}#net.off::before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--mute)}
+.sfoot .sp{flex:1}
 </style>
-<main id="main">
-  <aside>
-    <div class="top">
-      <button id="newBtn" class="pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>새 메모</button>
-      <div class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="제목·내용 검색" aria-label="메모 검색"></div>
+<div id="app">
+  <aside id="side">
+    <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="sect">GitHub</div>
+    <div class="folder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l1.8 2h9a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>메모<span class="n" id="fcount">0</span></div>
+    <div id="repoTag">연결 안 됨</div>
+    <div class="sfoot">
+      <button id="net" title="지금 동기화">—</button>
+      <span class="sp"></span>
+      <button id="setBtn" aria-label="설정" title="GitHub 연결 설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </div>
-    <div class="lhead"><span id="lcount">메모 0</span><span>제목순</span></div>
-    <ul id="list"></ul>
-    <div id="empty">메모 없음</div>
   </aside>
 
 <style>
-section.ed{display:flex;flex-direction:column;min-height:0;background:var(--bg)}
-.bar{display:flex;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);flex:none}
-.bar .sp{flex:1}
-#backBtn{display:none}
-.ed.editing .bar{box-shadow:inset 0 -2px 0 var(--acc)}
+/* 메모 목록 */
+#listCol{display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--win);min-height:0}
+.tb{height:52px;flex:none;display:flex;align-items:center;gap:2px;padding:0 10px;border-bottom:1px solid var(--line)}
+.tb .sp{flex:1}
+.mtitle{display:none}
+.srch{position:relative;margin:10px 12px 6px}
+.srch svg{position:absolute;left:8px;top:50%;translate:0 -50%;width:14px;height:14px;color:var(--mute);pointer-events:none}
+#q{width:100%;border:0;background:var(--selSoft);border-radius:7px;padding:6px 10px 6px 28px;font-size:13px;outline-offset:0}
+#q::placeholder{color:var(--mute)}
+#list{flex:1;overflow-y:auto;padding:0 10px 20px}
+.grp{font-size:12px;font-weight:700;color:var(--ink);padding:14px 10px 6px}
+.row{display:block;width:100%;text-align:left;padding:9px 10px 10px;border-radius:7px;min-height:0;color:var(--ink);position:relative}
+.row:hover:not(:disabled){background:var(--hover);color:var(--ink)}
+.row+.row::before{content:"";position:absolute;left:10px;right:10px;top:0;border-top:1px solid var(--line)}
+.row[aria-current=true],.row[aria-current=true]:hover{background:var(--sel)}
+.row[aria-current=true]::before,.row[aria-current=true]+.row::before{display:none}
+#app:not(.edfocus) .row[aria-current=true]{background:var(--selSoft)}
+.row .t{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden}
+.row .t span{overflow:hidden;text-overflow:ellipsis}
+.row .s{display:flex;gap:8px;font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden}
+.row .d{color:var(--ink2);flex:none}
+.row .p{color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.row[aria-current=true] .p{color:light-dark(#5b4a14,#e8dcb8)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--accFill);flex:none}
+.dot.err{background:var(--red)}
+#empty{padding:40px 20px;text-align:center;color:var(--mute);font-size:13px}
+#mbar{display:none;flex:none;align-items:center;justify-content:space-between;padding:6px 12px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line);font-size:12px;color:var(--ink2)}
+#mbar button{color:var(--acc)}
+#mbar svg{width:24px;height:24px}
+</style>
+  <section id="listCol">
+    <div class="tb">
+      <button id="sideBtn" aria-label="사이드바 보기/가리기" title="사이드바"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M9 4.5v15"/></svg></button>
+      <span class="mtitle" id="mtitle">메모</span>
+      <span class="sp"></span>
+      <button id="delBtn" aria-label="삭제" title="삭제" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.5 6.5l.9 12.6a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></svg></button>
+    </div>
+    <div class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="q" type="search" placeholder="검색" aria-label="메모 검색"></div>
+    <div id="list"></div>
+    <div id="empty" hidden>메모 없음</div>
+    <div id="mbar"><button id="mNet" aria-label="동기화 상태">—</button><span id="mcount">메모 0개</span><button id="mNew" aria-label="새로운 메모"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V12"/><path d="M18.4 3.6a1.9 1.9 0 0 1 2.7 2.7L13 14.4l-3.6.9.9-3.6z"/></svg></button></div>
+  </section>
+
+<style>
+/* 편집기 */
+#edCol{display:flex;flex-direction:column;min-height:0;background:var(--win)}
+#backBtn{display:none;color:var(--acc);font-size:16px;padding:0 6px 0 2px;gap:0}
+#backBtn svg{width:24px;height:24px}
+#status{font-size:12px;color:var(--mute);margin-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#status.dirty{color:var(--acc)}
+#edCol.editing .tb{box-shadow:inset 0 -2px 0 var(--accFill)}
 .pane{flex:1;overflow-y:auto;min-height:0}
-.col{max-width:780px;margin:0 auto;padding:28px 28px 80px;display:flex;flex-direction:column;min-height:100%}
-#title{font:800 clamp(28px,4vw,40px)/1.15 "Sofia Sans Condensed","Noto Sans KR",sans-serif;border:0;padding:0;background:transparent;border-radius:0}
-#title:read-only{cursor:default}
-#title:focus-visible{outline:none}
-#meta{font-size:13px;color:var(--mute);margin:8px 0 22px;display:flex;gap:12px;flex-wrap:wrap}
-#mode{font-weight:600}.ed.editing #mode{color:var(--acc)}
-#body{flex:1;border:0;resize:none;padding:0;background:transparent;font:17px/1.8 "Noto Sans KR","Instrument Sans",sans-serif;width:100%;min-height:50vh}
-#body:focus-visible{outline:none}
-#view{font:17px/1.8 "Noto Sans KR","Instrument Sans",sans-serif;overflow-wrap:anywhere;cursor:text;flex:1}
-#view>:first-child{margin-top:0}
-#view h1,#view h2,#view h3{font-family:"Sofia Sans Condensed","Noto Sans KR",sans-serif;font-weight:800;line-height:1.2;margin:1.4em 0 .5em}
-#view h1{font-size:30px}#view h2{font-size:24px}#view h3{font-size:20px}
-#view p{margin:0 0 1em}
-#view ul,#view ol{margin:0 0 1em;padding-left:1.4em}
-#view li.task{list-style:none;margin-left:-1.4em}
-#view li.task input{width:auto;margin:0 8px 0 0;accent-color:var(--acc);vertical-align:-2px}
-#view li.task.done{color:var(--mute);text-decoration:line-through}
+.col{max-width:760px;margin:0 auto;padding:16px 40px 120px;min-height:100%;display:flex;flex-direction:column}
+#date{text-align:center;font-size:12px;color:var(--mute);margin:2px 0 18px}
+#view,#body{font:16px/1.65 var(--sys);color:var(--ink)}
+#view{flex:1;overflow-wrap:anywhere;cursor:text;outline:none}
+#body{flex:1;width:100%;border:0;background:transparent;resize:none;padding:0;min-height:60vh;outline:none}
+#view .ttl{font-size:27px;line-height:1.25;font-weight:700;margin:0 0 14px;letter-spacing:-.01em}
+#view h1,#view h2,#view h3{line-height:1.3;margin:1.2em 0 .4em;font-weight:700}
+#view h1{font-size:22px}#view h2{font-size:19px}#view h3{font-size:17px}
+#view p{margin:0 0 .75em}
+#view ul,#view ol{margin:0 0 .75em;padding-left:1.5em}
+#view li{margin:.15em 0}
+#view li.task{list-style:none;margin-left:-1.5em}
+#view li.task label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+#view li.task input{appearance:none;flex:none;width:19px;height:19px;margin:3px 0 0;border-radius:50%;border:1.5px solid var(--mute);cursor:pointer;display:grid;place-items:center}
+#view li.task input:checked{background:var(--accFill);border-color:var(--accFill);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E");background-size:13px;background-position:center;background-repeat:no-repeat}
+#view li.task.done span{color:var(--mute);text-decoration:line-through}
+#view blockquote{margin:0 0 .75em;padding:0 14px;border-left:3px solid var(--line);color:var(--ink2)}
 #view blockquote p{margin:0}
-#view blockquote{margin:0 0 1em;padding:4px 16px;border-left:3px solid var(--acc);color:var(--mute)}
-#view code{font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--side);padding:2px 5px;border-radius:5px}
-#view pre{background:var(--side);padding:14px 16px;border-radius:var(--r);overflow-x:auto;margin:0 0 1em}
-#view pre code{padding:0;background:none}
-#view hr{border:0;border-top:1px solid var(--line);margin:1.6em 0}
+#view code{font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--selSoft);padding:1px 5px;border-radius:4px}
+#view pre{background:var(--selSoft);padding:12px 14px;border-radius:8px;overflow-x:auto;margin:0 0 .75em}
+#view pre code{background:none;padding:0}
+#view hr{border:0;border-top:1px solid var(--line);margin:1.2em 0}
 #view a{color:var(--acc)}
 #view .ph{color:var(--mute)}
-.foot{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:8px 16px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);font-size:13px;color:var(--mute);flex:none}
-#status.dirty{color:var(--acc);font-weight:600}#status.ok{color:var(--ok)}
-.hint{display:flex;gap:6px;align-items:center}
-@media(max-width:760px){.hint{display:none}}
+#welcome{flex:1;display:grid;place-items:center;text-align:center;color:var(--mute);padding:24px}
+#welcome .in{display:grid;gap:10px;justify-items:center;max-width:340px}
+#welcome strong{color:var(--ink2);font-size:15px}
+#welcome .k{font-size:12px;line-height:1.9}
+#welcome kbd{font:12px var(--sys);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+#wBtn{color:var(--acc);font-weight:600}
 
-#welcome{flex:1;display:grid;place-items:center;padding:32px;text-align:center;overflow-y:auto}
-#welcome .in{max-width:420px;display:grid;gap:14px;justify-items:center}
-#welcome .mark{width:88px;height:88px}
-#welcome h2{margin:0;font:800 34px/1.1 "Sofia Sans Condensed","Noto Sans KR",sans-serif}
-#welcome p{margin:0;color:var(--mute)}
-#welcome dl{display:grid;grid-template-columns:auto auto;gap:8px 14px;margin:10px 0 0;font-size:14px;text-align:start;align-items:center}
-#welcome dd{margin:0;color:var(--mute)}
-
+@media(max-width:1080px){
+  #app,#app.noside{grid-template-columns:300px minmax(0,1fr)}
+  #side{position:fixed;inset:0 auto 0 0;width:240px;z-index:20;transform:translateX(-105%);transition:transform .2s,visibility .2s;visibility:hidden}
+  #app.sideopen #side{transform:none;visibility:visible;box-shadow:0 0 40px rgba(0,0,0,.25)}
+  #app.noside #side{visibility:hidden}
+  #app.noside.sideopen #side{visibility:visible}
+}
 @media(max-width:760px){
-  main{grid-template-columns:minmax(0,1fr)}
-  main.open aside{display:none}
-  main:not(.open) section.ed{display:none}
+  #app,#app.noside{grid-template-columns:minmax(0,1fr)}
+  #app.open #listCol{display:none}
+  #app:not(.open) #edCol{display:none}
   #backBtn{display:inline-flex}
-  .col{padding:20px 18px 60px}
+  #mbar{display:flex}
+  #mNet{font-size:12px;color:var(--mute)!important;padding:0 4px}
+  .mtitle{display:block;font-size:17px;font-weight:700;color:var(--ink);position:absolute;left:50%;translate:-50%}
+  #listCol .tb{position:relative}
+  .col{padding:8px 20px 100px}
+  .row[aria-current=true],#app:not(.edfocus) .row[aria-current=true]{background:transparent}
+  .row[aria-current=true]::before{display:block}
 }
 </style>
-  <section class="ed" id="ed">
+  <section id="edCol">
+    <div class="tb">
+      <button id="backBtn" aria-label="목록으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m14.5 18-6-6 6-6"/></svg>메모</button>
+      <span id="status"></span>
+      <span class="sp"></span>
+      <button id="chkBtn" aria-label="체크리스트" title="체크리스트 삽입" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="5.5" cy="7" r="2.2"/><circle cx="5.5" cy="17" r="2.2"/><path d="M10.5 7H20M10.5 17H20"/></svg></button>
+      <button id="cancelBtn" class="tx" style="color:var(--mute)" hidden>취소</button>
+      <button id="saveBtn" class="tx" hidden disabled>저장</button>
+      <button id="editBtn" aria-label="편집" title="편집 (⌘E)" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="m14.5 7.5 3 3"/></svg></button>
+      <button id="newBtn" aria-label="새로운 메모" title="새로운 메모 (⌥N)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V12"/><path d="M18.4 3.6a1.9 1.9 0 0 1 2.7 2.7L13 14.4l-3.6.9.9-3.6z"/></svg></button>
+    </div>
     <div id="welcome">
       <div class="in">
-        <svg class="mark" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="96" fill="#ff4a1c"/><rect x="128" y="104" width="256" height="304" rx="24" fill="#fff"/><rect x="168" y="172" width="176" height="20" rx="10" fill="#120d0b"/><rect x="168" y="232" width="176" height="20" rx="10" fill="#120d0b"/><rect x="168" y="292" width="112" height="20" rx="10" fill="#120d0b"/></svg>
-        <h2 id="wTitle">메모를 고르거나 새로 시작</h2>
-        <p id="wText">모든 메모는 GitHub 비공개 저장소에 커밋으로 남고, 오프라인에서도 작성됩니다.</p>
-        <button id="wNew" class="pri">새 메모 작성</button>
-        <dl><dt><kbd>Ctrl/⌘</kbd> <kbd>S</kbd></dt><dd>저장</dd><dt><kbd>Ctrl/⌘</kbd> <kbd>E</kbd></dt><dd>편집</dd><dt><kbd>Esc</kbd></dt><dd>편집 취소</dd><dt><kbd>Alt</kbd> <kbd>N</kbd></dt><dd>새 메모</dd></dl>
+        <strong id="wTitle">메모 없음</strong>
+        <span id="wText">왼쪽에서 메모를 선택하거나 새로운 메모를 작성합니다.</span>
+        <button id="wBtn">새로운 메모</button>
+        <div class="k"><kbd>⌘/Ctrl S</kbd> 저장 · <kbd>⌘/Ctrl E</kbd> 편집 · <kbd>Esc</kbd> 취소 · <kbd>⌥/Alt N</kbd> 새 메모</div>
       </div>
-    </div>
-    <div class="bar" id="bar" hidden>
-      <button id="backBtn" class="ghost icon" aria-label="목록으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg></button>
-      <span class="sp"></span>
-      <button id="editBtn" class="pri" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>편집</button>
-      <button id="cancelBtn" class="ghost" hidden>취소</button>
-      <button id="saveBtn" class="pri" hidden disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>저장</button>
-      <button id="delBtn" class="ghost icon" aria-label="삭제" title="삭제" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>
     </div>
     <div class="pane" id="pane" hidden>
       <div class="col">
-        <input id="title" placeholder="제목" aria-label="제목" autocomplete="off">
-        <div id="meta"><span id="mode"></span><span id="count">0자</span></div>
-        <div id="view" tabindex="0" aria-label="본문 (두 번 눌러 편집)"></div>
-        <textarea id="body" placeholder="내용 입력 — 마크다운 지원: # 제목, - 목록, - [ ] 할 일, **굵게**, `코드`" aria-label="본문" hidden></textarea>
+        <div id="date"></div>
+        <div id="view" tabindex="0" aria-label="메모 본문 (두 번 클릭하여 편집)"></div>
+        <textarea id="body" placeholder="첫 줄이 제목이 됩니다" aria-label="메모 본문" hidden></textarea>
       </div>
     </div>
-    <div class="foot"><span id="status">설정에서 GitHub 연결 필요</span><span class="hint"><kbd>Ctrl/⌘ S</kbd> 저장 <kbd>Ctrl/⌘ E</kbd> 편집</span></div>
   </section>
-</main>
+</div>
 
 <style>
-dialog{border:0;border-radius:16px;padding:0;width:min(520px,92vw);background:var(--bg);color:var(--ink);box-shadow:0 24px 70px rgba(0,0,0,.35)}
-dialog::backdrop{background:rgba(10,6,4,.55);backdrop-filter:blur(2px)}
-.dlg{padding:24px;display:grid;gap:16px}
-.dlg h2{margin:0;font:800 28px/1.1 "Sofia Sans Condensed","Noto Sans KR",sans-serif}
-.dlg label{display:grid;gap:5px;font-size:14px;font-weight:600}
-.dlg small{color:var(--mute);font-weight:400;font-size:13px}
-.dlg .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-.dlg .row .sp{flex:1}
+dialog{border:0;border-radius:12px;padding:0;width:min(460px,92vw);background:light-dark(#f6f5f4,#2b2a29);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.2)}
+dialog::backdrop{background:rgba(0,0,0,.25)}
+.dlg{padding:22px 22px 18px;display:grid;gap:14px;font-size:13px}
+.dlg h2{margin:0;font-size:15px;font-weight:700;text-align:center}
+.dlg .ico{justify-self:center;width:52px;height:52px}
+.dlg p{margin:0;text-align:center;color:var(--ink2)}
+.dlg label{display:grid;gap:4px;font-weight:500}
+.dlg small{color:var(--mute);font-weight:400;font-size:12px}
+.dlg input{border:1px solid light-dark(#cfcfcf,#4a4a4a);background:var(--win);border-radius:6px;padding:6px 9px;font-size:16px;width:100%}
 .dlg .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-#setMsg,#cfMsg{font-size:14px;margin:0;min-height:1em}
-#setMsg.err{color:var(--acc);font-weight:600}
+.dlg .row2{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.dlg .row2 .sp{flex:1}
+.dlg .bt{min-height:28px;padding:0 14px;border-radius:6px;background:light-dark(#fff,#4a4948);color:var(--ink);box-shadow:0 0 0 .5px rgba(0,0,0,.2),0 1px 1px rgba(0,0,0,.06);font-weight:500}
+.dlg .bt.def{background:var(--accFill);color:#1d1d1f}
+.dlg .bt.danger{color:var(--red)}
+#setMsg{min-height:1em;text-align:left}
+#setMsg.err{color:var(--red)}
 .dlg a{color:var(--acc)}
 </style>
 <dialog id="setDlg">
   <form class="dlg" id="setForm">
+    <svg class="ico" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#fff"/><rect width="512" height="150" rx="0" fill="#f3c623"/><rect width="512" height="512" rx="112" fill="none" stroke="#ddd" stroke-width="6"/><path d="M90 230h332M90 300h332M90 370h240" stroke="#d0d0d0" stroke-width="14" stroke-linecap="round"/></svg>
     <h2>GitHub 연결</h2>
-    <label>개인 액세스 토큰 (PAT)
-      <input id="tok" type="password" autocomplete="off" placeholder="github_pat_… 또는 ghp_…">
-      <small>이 브라우저에만 저장. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Fine-grained 토큰 발급</a> — 메모 저장소에 Contents 읽기·쓰기 권한.</small>
+    <label>개인 액세스 토큰
+      <input id="tok" type="password" autocomplete="off" placeholder="github_pat_…">
+      <small>이 브라우저에만 저장. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">토큰 발급</a> — 메모 저장소 Contents 읽기·쓰기.</small>
     </label>
     <div class="two">
-      <label>저장소 이름<input id="repo" value="memo-notes"></label>
+      <label>저장소<input id="repo" value="memo-notes"></label>
       <label>브랜치<input id="branch" value="main"></label>
     </div>
     <p id="setMsg"></p>
-    <div class="row">
-      <button type="button" id="logout" class="ghost">토큰 삭제</button>
+    <div class="row2">
+      <button type="button" id="logout" class="bt danger">토큰 삭제</button>
       <span class="sp"></span>
-      <button type="button" id="mkRepo" class="ghost" hidden>비공개 저장소 생성</button>
-      <button type="button" id="setClose" class="ghost">닫기</button>
-      <button type="submit" class="pri">연결</button>
+      <button type="button" id="mkRepo" class="bt" hidden>저장소 생성</button>
+      <button type="button" id="setClose" class="bt">닫기</button>
+      <button type="submit" class="bt def">연결</button>
     </div>
   </form>
 </dialog>
@@ -206,7 +261,7 @@ dialog::backdrop{background:rgba(10,6,4,.55);backdrop-filter:blur(2px)}
   <div class="dlg">
     <h2 id="cfTitle">확인</h2>
     <p id="cfMsg"></p>
-    <div class="row"><button id="cfNo" class="ghost">취소</button><button id="cfYes" class="pri">확인</button></div>
+    <div class="row2"><span class="sp"></span><button id="cfNo" class="bt">취소</button><button id="cfYes" class="bt def">확인</button></div>
   </div>
 </dialog>
 
@@ -216,8 +271,8 @@ const $=id=>document.getElementById(id);
 const LS={get(k,d){try{return localStorage.getItem('memo.'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('memo.'+k,v)}catch{}},del(k){try{localStorage.removeItem('memo.'+k)}catch{}}};
 const DIR='notes';
 let cfg={tok:LS.get('tok',''),repo:LS.get('repo','memo-notes'),branch:LS.get('branch','main'),owner:LS.get('owner','')};
-/* 로컬 DB: path → {path,sha,body,loaded,pend:null|'put'|'del',from:{path,sha}|null,err} */
-let db={},cur=null,saved={title:'',body:''},busy=false,editing=false,syncing=false,online=navigator.onLine;
+/* 로컬 DB: path → {path,sha,body,loaded,pend:null|'put'|'del',from,err,mt} */
+let db={},cur=null,saved={body:''},busy=false,editing=false,syncing=false,online=navigator.onLine,openMobile=false;
 const dbKey=()=>'db:'+cfg.owner+'/'+cfg.repo+'@'+cfg.branch;
 function loadDb(){try{db=JSON.parse(LS.get(dbKey(),'{}'))||{}}catch{db={}}}
 function saveDb(){LS.set(dbKey(),JSON.stringify(db))}
@@ -228,6 +283,7 @@ const pending=()=>Object.values(db).filter(n=>n.pend).length;
 const enc=s=>{const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.length;i+=8192)x+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(x)};
 const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
 const pathURL=p=>p.split('/').map(encodeURIComponent).join('/');
+const Q=()=>'?ref='+encodeURIComponent(cfg.branch);
 
 async function gh(method,url,body){
   let r;
@@ -242,49 +298,73 @@ async function gh(method,url,body){
 const R=()=>`/repos/${cfg.owner}/${cfg.repo}`;
 
 function setOnline(v){if(online!==v){online=v;netBadge()}}
-function netBadge(){
+function netBadge(){_netBadge();$('mNet').textContent=$('net').textContent}
+function _netBadge(){
   const b=$('net'),p=pending();
   if(!cfg.owner){b.textContent='연결 안 됨';b.className='';return}
   if(syncing){b.textContent='동기화 중…';b.className='pend';return}
   if(!online){b.textContent=p?`오프라인 · 대기 ${p}`:'오프라인';b.className='off';return}
-  b.textContent=p?`미동기화 ${p}`:'동기화됨';b.className=p?'pend':'ok';
+  b.textContent=p?`대기 ${p}건`:'동기화됨';b.className=p?'pend':'ok';
+}
+
+/* 날짜 표시 (macOS 메모 방식) */
+const p2=n=>String(n).padStart(2,'0');
+const dayStart=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x.getTime()};
+function ampm(d){const h=d.getHours();return (h<12?'오전 ':'오후 ')+((h%12)||12)+':'+p2(d.getMinutes())}
+function shortTime(ms){
+  if(!ms)return '';
+  const d=new Date(ms),diff=(dayStart(Date.now())-dayStart(ms))/864e5;
+  if(diff<=0)return ampm(d);
+  if(diff<2)return '어제';
+  if(diff<7)return ['일','월','화','수','목','금','토'][d.getDay()]+'요일';
+  return `${d.getFullYear()}. ${d.getMonth()+1}. ${d.getDate()}.`;
+}
+function longTime(ms){const d=new Date(ms);return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 ${ampm(d)}`}
+function groupOf(ms){
+  if(!ms)return '날짜 확인 중';
+  const diff=(dayStart(Date.now())-dayStart(ms))/864e5,d=new Date(ms),now=new Date();
+  if(diff<=0)return '오늘';
+  if(diff<2)return '어제';
+  if(diff<=7)return '이전 7일';
+  if(diff<=30)return '이전 30일';
+  return d.getFullYear()===now.getFullYear()?(d.getMonth()+1)+'월':d.getFullYear()+'년';
 }
 
 function status(t,c=''){const s=$('status');s.textContent=t;s.className=c}
-function dirty(){return cur!==null&&($('title').value!==saved.title||$('body').value!==saved.body)}
+function dirty(){return cur!==null&&$('body').value!==saved.body}
+function titleOf(b){
+  const l=(b.split('\n').find(x=>x.trim())||'').replace(/^\s*(#{1,6}\s+|[-*+]\s+(\[( |x|X)\]\s*)?|\d+[.)]\s+|>\s*)/,'').replace(/[*_`~]/g,'').trim();
+  return l.slice(0,80);
+}
+
 function refreshState(){
   const on=!!cfg.owner&&cur!==null,ed=on&&editing;
-  $('welcome').hidden=on;$('bar').hidden=$('pane').hidden=!on;
-  $('main').classList.toggle('open',on&&openMobile);
-  $('wTitle').textContent=cfg.owner?'메모를 고르거나 새로 시작':'GitHub 연결 필요';
-  $('wNew').textContent=cfg.owner?'새 메모 작성':'연결 설정 열기';
-  $('title').readOnly=!ed;
+  $('welcome').hidden=on;$('pane').hidden=!on;
+  $('app').classList.toggle('open',on&&openMobile);
+  $('wTitle').textContent=cfg.owner?(live().length?'선택된 메모 없음':'메모 없음'):'GitHub 연결 필요';
+  $('wText').textContent=cfg.owner?'목록에서 메모를 선택하거나 새로운 메모를 작성합니다.':'설정에서 토큰을 입력하면 메모가 GitHub 비공개 저장소에 저장됩니다.';
+  $('wBtn').textContent=cfg.owner?'새로운 메모':'연결 설정';
   $('body').hidden=!ed;$('view').hidden=ed;
   if(on&&!ed)renderView();
   $('editBtn').hidden=!on||ed;
-  $('saveBtn').hidden=$('cancelBtn').hidden=!ed;
-  $('delBtn').hidden=ed;
-  $('editBtn').disabled=busy;
-  $('saveBtn').disabled=busy||!dirty();
-  $('cancelBtn').disabled=busy;
-  $('delBtn').disabled=!on||busy||!cur.path;
-  $('ed').classList.toggle('editing',ed);
-  $('mode').textContent=on?(ed?'편집 중':'보기'):'';
-  const v=$('body').value;
-  $('count').textContent=v.length.toLocaleString()+'자 · '+(v?v.split('\n').length:0)+'줄';
+  $('saveBtn').hidden=$('cancelBtn').hidden=$('chkBtn').hidden=!ed;
+  $('newBtn').hidden=ed;
+  $('saveBtn').disabled=busy||!dirty()||!$('body').value.trim();
+  $('delBtn').disabled=!on||busy||!cur.path||ed;
+  $('edCol').classList.toggle('editing',ed);
+  const n=on&&cur.path?db[cur.path]:null;
+  $('date').textContent=on?(n?.mt?longTime(n.mt):(cur.path?'':longTime(Date.now()))):'';
   if(on&&!busy){
-    const n=cur.path&&db[cur.path];
-    if(dirty())status('변경됨 — 저장 필요','dirty');
-    else if(n?.err)status('동기화 실패: '+n.err,'dirty');
-    else if(n?.pend)status('기기에 저장됨 · GitHub 반영 대기','dirty');
-    else status(cur.path?'저장됨':'새 메모',cur.path?'ok':'');
-  }else if(!on&&!busy)status(cfg.owner?(online?'연결됨':'오프라인 — 기기에 저장된 메모로 작업'):'설정에서 GitHub 연결 필요');
+    if(ed)status(dirty()?'편집됨':'편집 중',dirty()?'dirty':'');
+    else if(n?.err)status('동기화 실패 · '+n.err,'dirty');
+    else if(n?.pend)status(online?'GitHub에 저장 중…':'기기에 저장됨 · 연결 시 반영','dirty');
+    else status('');
+  }else if(!on)status('');
   netBadge();
 }
-let openMobile=false;
-function showEd(v){openMobile=v;$('main').classList.toggle('open',v&&cur!==null)}
+function showEd(v){openMobile=v;$('app').classList.toggle('open',v&&cur!==null)}
 
-/* 마크다운 → HTML (외부 라이브러리 없이, 오프라인 동작) */
+/* 마크다운 → HTML (라이브러리 없이 동작, 오프라인 가능) */
 const esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function inl(t){
   const codes=[];
@@ -294,82 +374,97 @@ function inl(t){
      .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g,'$1<a href="$2" target="_blank" rel="noopener">$2</a>');
   return t.replace(/\u0000(\d+)\u0000/g,(_,i)=>'<code>'+codes[i]+'</code>');
 }
-function md(src){
-  const L=src.replace(/\r/g,'').split('\n'),out=[];let i=0;
+const LIST=/^\s*([-*+]|\d+[.)])\s+/;
+function md(L,off){
+  const out=[];let i=0;
   while(i<L.length){
-    let l=L[i];
+    const l=L[i];let m;
     if(/^```/.test(l)){const buf=[];i++;while(i<L.length&&!/^```/.test(L[i]))buf.push(esc(L[i++]));i++;out.push('<pre><code>'+buf.join('\n')+'</code></pre>');continue}
-    let m;
     if(m=l.match(/^(#{1,3})\s+(.*)/)){out.push(`<h${m[1].length}>${inl(m[2])}</h${m[1].length}>`);i++;continue}
     if(/^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/.test(l)){out.push('<hr>');i++;continue}
     if(/^>\s?/.test(l)){const buf=[];while(i<L.length&&/^>\s?/.test(L[i]))buf.push(inl(L[i++].replace(/^>\s?/,'')));out.push('<blockquote><p>'+buf.join('<br>')+'</p></blockquote>');continue}
-    if(/^\s*([-*+]|\d+[.)])\s+/.test(l)){
+    if(LIST.test(l)){
       const ol=/^\s*\d/.test(l),buf=[];
-      while(i<L.length&&/^\s*([-*+]|\d+[.)])\s+/.test(L[i])){
-        const t=L[i].replace(/^\s*([-*+]|\d+[.)])\s+/,''),k=t.match(/^\[( |x|X)\]\s*(.*)/);
-        buf.push(k?`<li class="task${k[1]===' '?'':' done'}"><label><input type="checkbox" data-line="${i}"${k[1]===' '?'':' checked'}>${inl(k[2])}</label></li>`:'<li>'+inl(t)+'</li>');i++;
+      while(i<L.length&&LIST.test(L[i])){
+        const t=L[i].replace(LIST,''),k=t.match(/^\[( |x|X)\]\s*(.*)/);
+        buf.push(k?`<li class="task${k[1]===' '?'':' done'}"><label><input type="checkbox" data-line="${i+off}"${k[1]===' '?'':' checked'}><span>${inl(k[2])}</span></label></li>`:'<li>'+inl(t)+'</li>');i++;
       }
       out.push((ol?'<ol>':'<ul>')+buf.join('')+(ol?'</ol>':'</ul>'));continue;
     }
     if(!l.trim()){i++;continue}
-    const buf=[];
-    while(i<L.length&&L[i].trim()&&!/^(```|#{1,3}\s|>|\s*([-*+]|\d+[.)])\s+)/.test(L[i]))buf.push(inl(L[i++]));
-    if(!buf.length){buf.push(inl(L[i++]))}
+    const buf=[inl(L[i++])];
+    while(i<L.length&&L[i].trim()&&!/^(```|#{1,3}\s|>)/.test(L[i])&&!LIST.test(L[i]))buf.push(inl(L[i++]));
     out.push('<p>'+buf.join('<br>')+'</p>');
   }
   return out.join('');
 }
-function renderView(){const v=$('body').value;$('view').innerHTML=v.trim()?md(v):'<p class="ph">내용 없음 — 두 번 눌러 편집</p>'}
+function renderView(){
+  const L=$('body').value.replace(/\r/g,'').split('\n'),k=L.findIndex(x=>x.trim());
+  if(k<0){$('view').innerHTML='<p class="ph">내용 없음 — 두 번 클릭하여 편집</p>';return}
+  const first=L[k];
+  /* 첫 줄이 목록·체크 항목이 아니면 제목으로 표시 */
+  if(LIST.test(first)||/^```|^>/.test(first))$('view').innerHTML=md(L,0);
+  else $('view').innerHTML='<h1 class="ttl">'+inl(first.replace(/^#{1,6}\s+/,''))+'</h1>'+md(L.slice(k+1),k+1);
+}
 
 function preview(n){
   if(!n.loaded)return null;
-  return n.body.replace(/```[\s\S]*?```/g,' ').replace(/^#+\s*|[*_`>~]|\[( |x|X)\]|^\s*[-+]\s+/gm,'').replace(/\s+/g,' ').trim().slice(0,140);
+  const L=n.body.split('\n'),k=L.findIndex(x=>x.trim());
+  return L.slice(k+1).join(' ').replace(/```/g,' ').replace(/^#+\s*|[*_`>~#]|\[( |x|X)\]/g,'').replace(/(^|\s)[-+]\s+/g,'$1').replace(/\s+/g,' ').trim().slice(0,120);
 }
 function renderList(){
   const q=$('q').value.trim().toLowerCase();
-  const rows=live().filter(n=>!q||nameOf(n.path).toLowerCase().includes(q)||(n.loaded&&n.body.toLowerCase().includes(q))).sort((a,b)=>nameOf(b.path).localeCompare(nameOf(a.path),'ko'));
-  const ul=$('list');ul.textContent='';
+  const rows=live().filter(n=>!q||nameOf(n.path).toLowerCase().includes(q)||(n.loaded&&n.body.toLowerCase().includes(q)))
+    .sort((a,b)=>(b.mt||0)-(a.mt||0)||nameOf(a.path).localeCompare(nameOf(b.path),'ko'));
+  const box=$('list');box.textContent='';let g=null;
   for(const n of rows){
-    const li=document.createElement('li'),b=document.createElement('button');
-    const t=document.createElement('span');t.className='t';
+    const gg=groupOf(n.mt);
+    if(gg!==g){g=gg;const h=document.createElement('div');h.className='grp';h.textContent=g;box.append(h)}
+    const b=document.createElement('button');b.className='row';
+    const t=document.createElement('div');t.className='t';
+    if(n.pend||n.err){const d=document.createElement('i');d.className='dot'+(n.err?' err':'');t.append(d)}
     const nm=document.createElement('span');nm.textContent=nameOf(n.path);t.append(nm);
-    if(n.err||n.pend){const c=document.createElement('span');c.className='chip'+(n.err?' err':'');c.textContent=n.err?'충돌':'대기';t.append(c)}
-    const p=document.createElement('span'),pv=preview(n);
-    p.className='p'+(pv?'':' dim');p.textContent=pv??(online?'열어서 불러오기':'오프라인 — 아직 기기에 없음');
-    if(pv==='')p.textContent='내용 없음';
-    b.append(t,p);
+    const s=document.createElement('div');s.className='s';
+    const d=document.createElement('span');d.className='d';d.textContent=shortTime(n.mt);
+    const p=document.createElement('span');p.className='p';const pv=preview(n);
+    p.textContent=pv===null?(online?'불러오는 중…':'오프라인 — 기기에 없음'):(pv||'추가 텍스트 없음');
+    s.append(d,p);b.append(t,s);
     b.title=n.err?'동기화 실패: '+n.err:n.pend?'GitHub 반영 대기':'';
     b.setAttribute('aria-current',String(cur?.path===n.path));
     b.addEventListener('click',()=>openNote(n.path));
-    li.append(b);ul.append(li);
+    box.append(b);
   }
-  $('lcount').textContent='메모 '+live().length+(q?` · 검색 ${rows.length}`:'');
+  $('fcount').textContent=live().length;$('mcount').textContent='메모 '+live().length+'개';
   $('empty').hidden=rows.length>0;
-  $('empty').textContent=cfg.owner?(live().length?'검색 결과 없음':'아직 메모가 없습니다'):'GitHub 연결 필요';
+  $('empty').textContent=cfg.owner?(live().length?'검색 결과 없음':'메모 없음'):'GitHub 연결 필요';
 }
 
 /* 원격 목록과 로컬 DB 병합 */
 async function loadList(){
   let j;
-  try{j=await gh('GET',`${R()}/contents/${DIR}?ref=${encodeURIComponent(cfg.branch)}`)}
+  try{j=await gh('GET',`${R()}/contents/${DIR}${Q()}`)}
   catch(e){if(e.status===404||e.status===409)j=[];else throw e}
   const remote=new Map((Array.isArray(j)?j:[]).filter(f=>f.type==='file'&&f.name.endsWith('.md')).map(f=>[f.path,f.sha]));
   for(const [p,sha] of remote){
     const n=db[p];
-    if(!n)db[p]={path:p,sha,body:'',loaded:false,pend:null,from:null};
-    else if(!n.pend&&n.sha!==sha){n.sha=sha;n.loaded=false}
+    if(!n)db[p]={path:p,sha,body:'',loaded:false,pend:null,from:null,mt:null};
+    else if(!n.pend&&n.sha!==sha){n.sha=sha;n.loaded=false;n.mt=null}
   }
   for(const p of Object.keys(db)){const n=db[p];if(!n.pend&&!remote.has(p))delete db[p]}
-  saveDb();renderList();
-  prefetch();
+  saveDb();renderList();prefetch();
 }
-/* 미리보기·오프라인 열람용으로 본문을 백그라운드에서 받아 둠 */
+/* 미리보기·날짜·오프라인 열람용 본문과 수정 시각을 백그라운드에서 받아 둠 */
 let prefetching=false;
 async function prefetch(){
   if(prefetching)return;prefetching=true;
   try{for(const n of Object.values(db)){
-    if(n.loaded||n.pend||!online)continue;
-    try{const j=await gh('GET',`${R()}/contents/${pathURL(n.path)}?ref=${encodeURIComponent(cfg.branch)}`);if(db[n.path]===n&&!n.pend){n.body=dec(j.content);n.sha=j.sha;n.loaded=true;saveDb();renderList()}}catch(e){if(e.net)break}
+    if(!online)break;
+    if(n.pend)continue;
+    try{
+      if(!n.loaded){const j=await gh('GET',`${R()}/contents/${pathURL(n.path)}${Q()}`);if(db[n.path]!==n||n.pend)continue;n.body=dec(j.content);n.sha=j.sha;n.loaded=true}
+      if(!n.mt){const c=await gh('GET',`${R()}/commits?path=${encodeURIComponent(n.path)}&sha=${encodeURIComponent(cfg.branch)}&per_page=1`);if(c?.[0])n.mt=Date.parse(c[0].commit.committer.date)}
+      saveDb();renderList();if(cur?.path===n.path&&!editing)refreshState();
+    }catch(e){if(e.net)break}
   }}finally{prefetching=false}
 }
 
@@ -406,78 +501,82 @@ async function delRemote(path,sha,msg){
 
 async function guard(){
   if(!dirty())return true;
-  return ask('저장 안 된 변경','현재 메모의 변경 사항이 저장되지 않았습니다. 버리고 이동할까요?','버리기');
+  return ask('저장되지 않은 변경','현재 메모의 변경 사항을 버리고 이동합니까?','버리기');
 }
 
 async function openNote(path){
-  if(cur?.path===path)return showEd(true);
+  $('app').classList.add('edfocus');
+  if(cur?.path===path&&!editing)return showEd(true);
+  if(cur?.path===path)return;
   if(!await guard())return;
+  if(editing&&cur)LS.del('draft:'+(cur.path||'new'));
   const n=db[path];if(!n)return;
   if(!n.pend&&(!n.loaded||online)){
     busy=true;status('불러오는 중…');
     try{
-      const j=await gh('GET',`${R()}/contents/${pathURL(path)}?ref=${encodeURIComponent(cfg.branch)}`);
+      const j=await gh('GET',`${R()}/contents/${pathURL(path)}${Q()}`);
       n.body=dec(j.content);n.sha=j.sha;n.loaded=true;saveDb();
     }catch(e){
-      if(!n.loaded){busy=false;status(e.net?'오프라인 — 이 메모는 아직 기기에 저장되지 않았습니다':'불러오기 실패: '+e.message,'dirty');return}
+      if(!n.loaded){busy=false;status(e.net?'오프라인 — 이 메모는 아직 기기에 없음':'불러오기 실패: '+e.message,'dirty');return}
     }
     busy=false;
   }
-  cur={path};saved={title:nameOf(path),body:n.body};
-  $('title').value=saved.title;
+  cur={path};saved={body:n.body};
   const draft=LS.get('draft:'+path,null);
   $('body').value=draft!==null&&draft!==n.body?draft:n.body;
-  editing=dirty();LS.set('last',path);
-  openMobile=true;renderList();refreshState();
-  if(editing)status('이 브라우저의 미저장 초안 복원됨','dirty');
+  editing=dirty();LS.set('last',path);openMobile=true;
+  renderList();refreshState();
+  if(editing)status('저장 안 된 초안 복원됨','dirty');
+  $('pane').scrollTop=0;
 }
 
-function stamp(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}${p(d.getMinutes())}`}
 async function newNote(){
   if(!cfg.owner)return openSet();
   if(!await guard())return;
-  cur={path:null};saved={title:'',body:''};
-  $('title').value='메모 '+stamp();$('body').value='';
+  cur={path:null};saved={body:''};$('body').value='';
   editing=true;openMobile=true;renderList();refreshState();$('body').focus();
 }
-const fname=t=>(t.trim().replace(/[\\/:*?"<>|#%\x00-\x1f]/g,'-').replace(/\s+/g,' ').slice(0,100)||'제목 없음')+'.md';
+const fname=t=>(t.replace(/[\\/:*?"<>|#%\x00-\x1f]/g,'-').replace(/\s+/g,' ').trim().slice(0,80)||'새로운 메모');
+function uniquePath(t,self){
+  let base=fname(t),p=`${DIR}/${base}.md`,k=2;
+  while(p!==self&&db[p]&&db[p].pend!=='del')p=`${DIR}/${base} ${k++}.md`;
+  return p;
+}
 
-/* 저장: 기기에 즉시 기록 → 온라인이면 바로 GitHub 반영 */
+/* 저장: 기기에 즉시 기록 → 온라인이면 바로 GitHub 반영. 파일 이름 = 첫 줄 */
 async function save(){
   if(!editing||$('saveBtn').disabled)return;
-  const title=$('title').value,body=$('body').value,path=DIR+'/'+fname(title);
+  const body=$('body').value,path=uniquePath(titleOf(body),cur.path),now=Date.now();
   const old=cur.path?db[cur.path]:null;
-  if(path!==cur.path&&db[path]&&db[path].pend!=='del')return status('같은 제목의 메모가 이미 있습니다','dirty');
   if(!old){
-    const gone=db[path];/* 삭제 대기 중인 같은 경로 재사용 */
-    db[path]={path,sha:gone?.sha||null,body,loaded:true,pend:'put',from:gone?.from||null};
+    const gone=db[path];
+    db[path]={path,sha:gone?.sha||null,body,loaded:true,pend:'put',from:gone?.from||null,mt:now};
   }else if(path===cur.path){
-    Object.assign(old,{body,pend:'put',err:null,loaded:true});
+    Object.assign(old,{body,pend:'put',err:null,loaded:true,mt:now});
   }else{
     delete db[cur.path];
     const from=old.from||(old.sha?{path:old.path,sha:old.sha}:null);
-    db[path]={path,sha:null,body,loaded:true,pend:'put',from:from&&from.path!==path?from:null};
+    db[path]={path,sha:null,body,loaded:true,pend:'put',from:from&&from.path!==path?from:null,mt:now};
     if(from&&from.path===path)db[path].sha=from.sha;
     LS.del('draft:'+cur.path);
   }
   saveDb();
   LS.del('draft:'+(cur.path||'new'));LS.del('draft:'+path);
-  cur={path};saved={title:nameOf(path),body};$('title').value=saved.title;LS.set('last',path);
+  cur={path};saved={body};LS.set('last',path);
   editing=false;renderList();refreshState();
   await sync();
-  if(!db[path]?.pend)status('저장됨 · '+stamp().slice(11,13)+':'+stamp().slice(13),'ok');
+  if(!db[path]?.pend){status('저장됨');setTimeout(()=>{if(!editing&&$('status').textContent==='저장됨')status('')},2000)}
 }
 
 async function del(){
-  if(!cur?.path)return;
-  if(!await ask('메모 삭제',`"${saved.title}" 메모를 삭제합니다. GitHub 커밋 기록에는 남아 복구 가능합니다.`,'삭제'))return;
+  if(!cur?.path||editing)return;
+  if(!await ask('메모 삭제',`"${nameOf(cur.path)}" 메모를 삭제합니다. GitHub 커밋 기록으로 복구 가능합니다.`,'삭제'))return;
   const n=db[cur.path];
   if(n){if(!n.sha&&!n.from)delete db[cur.path];else{n.pend='del';n.err=null}}
   saveDb();LS.del('draft:'+cur.path);LS.del('last');
-  cur=null;editing=false;openMobile=false;saved={title:'',body:''};$('title').value='';$('body').value='';
-  renderList();refreshState();status(online?'삭제 중…':'삭제됨 · GitHub 반영 대기');
+  cur=null;editing=false;openMobile=false;saved={body:''};$('body').value='';
+  renderList();refreshState();
   await sync();
-  if(online&&!pending())status('삭제됨');
 }
 
 /* dialogs */
@@ -492,7 +591,7 @@ function openSet(){$('tok').value=cfg.tok;$('repo').value=cfg.repo;$('branch').v
 $('setBtn').addEventListener('click',openSet);
 $('setClose').addEventListener('click',()=>$('setDlg').close());
 $('logout').addEventListener('click',async()=>{
-  if(pending()&&!await ask('토큰 삭제',`GitHub에 아직 반영되지 않은 변경 ${pending()}건이 있습니다. 기기에는 남아 있으며, 다시 연결하면 반영됩니다.`,'삭제'))return;
+  if(pending()&&!await ask('토큰 삭제',`GitHub에 반영되지 않은 변경 ${pending()}건이 있습니다. 기기에는 남아 있으며 다시 연결하면 반영됩니다.`,'삭제'))return;
   LS.del('tok');LS.del('owner');cfg.tok='';cfg.owner='';$('tok').value='';cur=null;db={};renderList();$('repoTag').textContent='연결 안 됨';setMsg('토큰 삭제됨');refreshState();
 });
 
@@ -510,87 +609,124 @@ async function connect(fromBoot){
     const u=await gh('GET','/user');
     const changed=cfg.owner!==u.login;cfg.owner=u.login;
     try{await gh('GET',R())}catch(e){
-      if(e.status===404){$('mkRepo').hidden=false;if(!$('setDlg').open)$('setDlg').showModal();return setMsg(`${cfg.owner}/${cfg.repo}에 접근 불가 — ① 토큰 발급 시 Repository access에 '${cfg.repo}'가 선택되지 않았거나 ② 저장소 이름이 다름. 토큰 설정 확인 필요`,true)}
+      if(e.status===404){$('mkRepo').hidden=false;if(!$('setDlg').open)$('setDlg').showModal();return setMsg(`${cfg.owner}/${cfg.repo}에 접근 불가 — 토큰의 Repository access에 '${cfg.repo}'가 선택되지 않았거나 저장소 이름이 다름`,true)}
       throw e;
     }
-    /* 내용 읽기·쓰기 권한 확인 */
-    try{await gh('GET',`${R()}/contents/${DIR}?ref=${encodeURIComponent(cfg.branch)}`)}catch(e){
-      if(e.status===403){if(!$('setDlg').open)$('setDlg').showModal();return setMsg(`토큰 권한 부족 — Permissions에서 Contents를 'Read and write'로 설정한 토큰 필요`,true)}
+    try{await gh('GET',`${R()}/contents/${DIR}${Q()}`)}catch(e){
+      if(e.status===403){if(!$('setDlg').open)$('setDlg').showModal();return setMsg(`토큰 권한 부족 — Permissions의 Contents를 'Read and write'로 설정 필요`,true)}
       if(e.status!==404&&e.status!==409)throw e;
     }
     LS.set('tok',cfg.tok);LS.set('repo',cfg.repo);LS.set('branch',cfg.branch);LS.set('owner',cfg.owner);
     if(changed||!fromBoot)enter();
     $('setDlg').close();
     await sync();await loadList();
-    if(!cur){const last=LS.get('last','');if(last&&db[last])openNote(last);else{refreshState();status('연결됨 — 메모 선택 또는 새 메모')}}
+    if(!cur){const last=LS.get('last','');if(last&&db[last])openNote(last);else refreshState()}
     else refreshState();
   }catch(e){
-    if(e.net&&cfg.owner){$('setDlg').close();enter();status('오프라인 — 기기에 저장된 메모로 작업합니다');return}
+    if(e.net&&cfg.owner){$('setDlg').close();enter();return}
     if(!fromBoot)cfg.owner='';
     if(!$('setDlg').open)$('setDlg').showModal();
-    setMsg(e.net?'오프라인 — 처음 연결은 온라인에서 필요합니다':e.status===401?'토큰이 유효하지 않음 — 복사 시 앞뒤 누락·공백 여부, 만료 여부 확인':'연결 실패 ('+(e.status||'')+'): '+e.message,true);
+    setMsg(e.net?'오프라인 — 처음 연결은 온라인에서 필요':e.status===401?'토큰이 유효하지 않음 — 복사 누락·공백·만료 여부 확인':'연결 실패 ('+(e.status||'')+'): '+e.message,true);
   }
 }
 $('setForm').addEventListener('submit',e=>{e.preventDefault();connect(false)});
 $('mkRepo').addEventListener('click',async()=>{
   setMsg('저장소 생성 중…');
   try{await gh('POST','/user/repos',{name:cfg.repo,private:true,auto_init:true,description:'메모장 데이터 (비공개)'});$('mkRepo').hidden=true;await new Promise(r=>setTimeout(r,1500));connect(false)}
-  catch(e){setMsg('생성 실패: '+e.message+' — GitHub에서 직접 생성하거나, 토큰에 저장소 생성 권한(Administration 쓰기) 부여 필요',true)}
+  catch(e){setMsg('생성 실패: '+e.message+' — GitHub에서 직접 생성하거나 토큰에 Administration 쓰기 권한 필요',true)}
 });
 
-/* editor events */
+/* 편집 */
 let dt;
-for(const id of['title','body'])$(id).addEventListener('input',()=>{
+$('body').addEventListener('input',()=>{
   refreshState();clearTimeout(dt);
   dt=setTimeout(()=>{if(cur)dirty()?LS.set('draft:'+(cur.path||'new'),$('body').value):LS.del('draft:'+(cur.path||'new'))},400);
 });
-$('body').addEventListener('keydown',e=>{if(e.key==='Tab'&&editing){e.preventDefault();const t=e.target,s=t.selectionStart;t.setRangeText('  ',s,t.selectionEnd,'end');t.dispatchEvent(new Event('input'))}});
+$('body').addEventListener('keydown',e=>{
+  if(e.key==='Tab'){e.preventDefault();const t=e.target,s=t.selectionStart;t.setRangeText('  ',s,t.selectionEnd,'end');t.dispatchEvent(new Event('input'))}
+  /* 체크리스트·목록 줄에서 Enter → 다음 항목 자동 생성 */
+  if(e.key==='Enter'&&!e.isComposing&&!e.shiftKey){
+    const t=e.target,s=t.selectionStart,ls=t.value.lastIndexOf('\n',s-1)+1,line=t.value.slice(ls,s),m=line.match(/^(\s*)([-*+]\s+\[[ xX]\]\s+|[-*+]\s+|(\d+)([.)])\s+)/);
+    if(m){
+      e.preventDefault();
+      if(line.trim()===m[0].trim()){t.setRangeText('',ls,s,'end')}
+      else{const nx=m[3]?`${m[1]}${+m[3]+1}${m[4]} `:m[1]+m[2].replace(/\[[xX]\]/,'[ ]');t.setRangeText('\n'+nx,s,t.selectionEnd,'end')}
+      t.dispatchEvent(new Event('input'));
+    }
+  }
+});
 function startEdit(){if(!cur||editing)return;editing=true;refreshState();const b=$('body');b.focus();b.setSelectionRange(b.value.length,b.value.length)}
 async function cancelEdit(){
   if(!editing)return;
   if(dirty()&&!await ask('편집 취소','저장하지 않은 변경 사항을 버립니다.','버리기'))return;
   LS.del('draft:'+(cur.path||'new'));
   editing=false;
-  if(!cur.path){cur=null;openMobile=false;$('title').value='';$('body').value='';status('취소됨')}
-  else{$('title').value=saved.title;$('body').value=saved.body}
+  if(!cur.path){cur=null;openMobile=false;$('body').value=''}
+  else $('body').value=saved.body;
   renderList();refreshState();
 }
+$('chkBtn').addEventListener('click',()=>{
+  const t=$('body'),s=t.selectionStart,ls=t.value.lastIndexOf('\n',s-1)+1,line=t.value.slice(ls).split('\n')[0];
+  if(/^\s*[-*+]\s+\[[ xX]\]\s*/.test(line))t.setRangeText(line.replace(/^(\s*)[-*+]\s+\[[ xX]\]\s*/,'$1'),ls,ls+line.length,'end');
+  else t.setRangeText('- [ ] '+line.replace(/^\s*[-*+]\s+/,''),ls,ls+line.length,'end');
+  t.focus();t.dispatchEvent(new Event('input'));
+});
 addEventListener('keydown',e=>{
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save()}
-  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='e'){e.preventDefault();startEdit()}
+  const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
+  if(mod&&k==='s'){e.preventDefault();save()}
+  else if(mod&&k==='e'){e.preventDefault();startEdit()}
   else if(e.altKey&&e.code==='KeyN'){e.preventDefault();newNote()}
   else if(e.key==='Escape'&&editing&&!document.querySelector('dialog[open]')){e.preventDefault();cancelEdit()}
+  else if((e.key==='Delete'||e.key==='Backspace')&&mod&&!editing&&cur?.path&&!document.querySelector('dialog[open]')){e.preventDefault();del()}
 });
 $('editBtn').addEventListener('click',startEdit);
 $('cancelBtn').addEventListener('click',cancelEdit);
-$('body').addEventListener('dblclick',()=>{if(!editing)startEdit()});
 $('saveBtn').addEventListener('click',save);
 $('delBtn').addEventListener('click',del);
 $('newBtn').addEventListener('click',newNote);
+$('mNew').addEventListener('click',newNote);
+$('mNet').addEventListener('click',()=>$('net').click());
+$('wBtn').addEventListener('click',()=>cfg.owner?newNote():openSet());
 $('q').addEventListener('input',renderList);
-$('net').addEventListener('click',async()=>{if(!cfg.owner)return openSet();await sync();if(online)try{await loadList()}catch{}refreshState()});
-$('backBtn').addEventListener('click',async()=>{if(editing&&dirty()&&!await ask('저장 안 된 변경','변경 사항을 버리고 목록으로 갈까요?','버리기'))return;if(editing){editing=false;if(!cur.path)cur=null;else{$('title').value=saved.title;$('body').value=saved.body}LS.del('draft:'+(cur?.path||'new'))}showEd(false);renderList();refreshState()});
-$('wNew').addEventListener('click',()=>cfg.owner?newNote():openSet());
 $('view').addEventListener('dblclick',e=>{if(!e.target.closest('a,input'))startEdit()});
 $('view').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target===$('view')){e.preventDefault();startEdit()}});
-/* 보기 모드에서 할 일 체크 → 즉시 저장 */
+/* 보기 상태에서 체크 → 즉시 저장 */
 $('view').addEventListener('change',async e=>{
   const c=e.target.closest('input[data-line]');if(!c||!cur?.path)return;
   const L=$('body').value.split('\n'),i=+c.dataset.line;
   L[i]=L[i].replace(/\[( |x|X)\]/,c.checked?'[x]':'[ ]');
   const body=L.join('\n'),n=db[cur.path];
-  $('body').value=body;saved.body=body;Object.assign(n,{body,pend:'put',err:null});saveDb();
+  $('body').value=body;saved.body=body;Object.assign(n,{body,pend:'put',err:null,mt:Date.now()});saveDb();
   renderList();refreshState();await sync();
 });
+$('edCol').addEventListener('pointerdown',()=>$('app').classList.add('edfocus'));
+$('listCol').addEventListener('pointerdown',e=>{if(!e.target.closest('.row'))$('app').classList.remove('edfocus')});
+$('backBtn').addEventListener('click',async()=>{
+  if(editing){
+    if(dirty()&&!await ask('저장되지 않은 변경','변경 사항을 버리고 목록으로 이동합니까?','버리기'))return;
+    LS.del('draft:'+(cur.path||'new'));editing=false;
+    if(!cur.path)cur=null;else $('body').value=saved.body;
+  }
+  showEd(false);renderList();refreshState();
+});
+$('sideBtn').addEventListener('click',()=>{
+  const a=$('app');
+  if(matchMedia('(max-width:1080px)').matches)a.classList.toggle('sideopen');
+  else{a.classList.toggle('noside');LS.set('noside',a.classList.contains('noside')?'1':'')}
+});
+document.addEventListener('pointerdown',e=>{if($('app').classList.contains('sideopen')&&!e.target.closest('#side,#sideBtn'))$('app').classList.remove('sideopen')});
+if(LS.get('noside',''))$('app').classList.add('noside');
+$('net').addEventListener('click',async()=>{if(!cfg.owner)return openSet();await sync();if(online)try{await loadList()}catch{}refreshState()});
 addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=''}});
 addEventListener('online',()=>{online=true;if(cfg.owner)sync().then(()=>loadList()).catch(()=>{}).finally(refreshState)});
-addEventListener('offline',()=>{online=false;refreshState()});
+addEventListener('offline',()=>{online=false;refreshState();renderList()});
 setInterval(()=>{if(online&&cfg.owner&&pending())sync()},60000);
+setInterval(()=>{if(cfg.owner)renderList()},60000);
 
-/* 오프라인 앱 실행: 서비스 워커 등록 */
+/* 오프라인 실행: 서비스 워커 */
 if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
-/* boot */
+/* 시작 */
 renderList();refreshState();
 if(cfg.tok&&cfg.owner){$('tok').value=cfg.tok;$('repo').value=cfg.repo;$('branch').value=cfg.branch;enter();connect(true)}
 else if(cfg.tok){$('tok').value=cfg.tok;connect(false)}

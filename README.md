@@ -2,7 +2,8 @@
 
 GitHub 저장소에 메모를 저장하는 단일 페이지 메모장.
 
-- 앱: GitHub Pages (`index.html` 한 파일)
+- 앱: GitHub Pages (`index.html` 한 파일, macOS 메모 앱 스타일)
+- 첫 줄 = 제목 = 파일명 (저장 시 자동 반영)
 - 데이터: 별도 **비공개** 저장소(기본 `memo-notes`)의 `notes/*.md`
 - 저장 시 1회 커밋 → 모든 변경 이력 보존 및 복구 가능
 
