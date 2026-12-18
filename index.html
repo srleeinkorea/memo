@@ -69,7 +69,8 @@ button.tx:hover:not(:disabled){color:var(--acc)}
 .node.dragging{opacity:.45}
 .node>svg{width:16px;height:16px;flex:none;color:var(--mute)}
 .node.root{font-weight:600;margin-bottom:2px}
-.node.root>svg{color:var(--acc);width:17px;height:17px;margin-left:16px}
+.node.root>svg{color:var(--acc);width:17px;height:17px}
+.node.root+.node.root{margin-top:6px}
 .node .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
 .node .nm.virt{color:var(--ink2)}
 .node .n{color:var(--mute);font-size:12.5px;font-weight:400}
@@ -88,8 +89,8 @@ button.tx:hover:not(:disabled){color:var(--acc)}
 #repoTag{padding:4px 18px;font-size:11.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
 .sfoot{flex:none;display:flex;align-items:center;gap:4px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 .sfoot .sp{flex:1}
-#sNew{color:var(--ink2);font-size:13px;padding:0 8px}
-#sNew svg{width:16px;height:16px}
+#sNew,#sFolder{color:var(--ink2);font-size:13px;padding:0 7px}
+#sNew svg,#sFolder svg{width:16px;height:16px}
 #net{font-size:12px;color:var(--mute);gap:6px;padding:0 8px}
 #net::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--mute)}
 #net.ok::before{background:#34c759}#net.pend::before{background:var(--accFill)}#net.off::before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--mute)}
@@ -109,6 +110,7 @@ button.tx:hover:not(:disabled){color:var(--acc)}
     <div id="repoTag">연결 안 됨</div>
     <div class="sfoot">
       <button id="sNew" title="새 문서 (Alt+N)" data-t="새 문서|A+N"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg>새 문서</button>
+      <button id="sFolder" title="새 폴더"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l1.8 2h9a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5h5"/></svg>새 폴더</button>
       <span class="sp"></span>
       <button id="net" title="지금 동기화">—</button>
       <button id="setBtn" aria-label="설정" title="GitHub 연결 설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -383,7 +385,8 @@ const dbKey=()=>'db:'+cfg.owner+'/'+cfg.repo+'@'+cfg.branch;
 function loadDb(){try{db=JSON.parse(LS.get(dbKey(),'{}'))||{}}catch{db={}}}
 function saveDb(){LS.set(dbKey(),JSON.stringify(db))}
 const nameOf=p=>p.split('/').pop().replace(/\.md$/,'');
-const isKeep=n=>n.path.endsWith('/.keep');
+const isKeep=n=>/\/\.(keep|folder)$/.test(n.path);/* 표시 파일: .folder=폴더, .keep=구버전 */
+const isFolderMark=p=>p.endsWith('/.folder');
 const live=()=>Object.values(db).filter(n=>n.pend!=='del'&&!isKeep(n));
 const pending=()=>Object.values(db).filter(n=>n.pend).length;
 
@@ -396,15 +399,20 @@ const parentId=id=>{const i=id.lastIndexOf('/');return i<0?'':id.slice(0,i)};
 const leaf=id=>id.split('/').pop();
 const join=(par,name)=>par?par+'/'+name:name;
 const docOf=id=>{const n=db[pathOf(id)];return n&&n.pend!=='del'?n:null};
+/* 폴더: 최상위에만 존재, notes/폴더명/.folder 표시 파일로 구분. '' = 기본 폴더 '메모' */
+function folderSet(){const s=new Set();for(const n of Object.values(db))if(n.pend!=='del'&&isFolderMark(n.path))s.add(idOf(n.path).replace(/\/\.folder$/,''));return s}
+const folderList=()=>[...folderSet()].sort((a,b)=>a.localeCompare(b,'ko',{numeric:true}));
+/* 문서 id 목록 (폴더 id 제외) */
 function allIds(){
-  const s=new Set();
+  const s=new Set(),F=folderSet();
   for(const n of Object.values(db)){
-    if(n.pend==='del')continue;
-    let id=isKeep(n)?idOf(n.path).replace(/\/\.keep$/,''):idOf(n.path);
-    while(id){s.add(id);id=parentId(id)}
+    if(n.pend==='del'||isFolderMark(n.path))continue;
+    let id=n.path.endsWith('/.keep')?idOf(n.path).replace(/\/\.keep$/,''):idOf(n.path);
+    while(id&&!F.has(id)){s.add(id);id=parentId(id)}
   }
   return s;
 }
+const folderOfId=id=>{const F=folderSet(),top=id.split('/')[0];return F.has(top)?top:''};
 const childrenOf=(id,ids=allIds())=>[...ids].filter(x=>parentId(x)===id).sort((a,b)=>leaf(a).localeCompare(leaf(b),'ko',{numeric:true}));
 const under=(id,x)=>x.startsWith(id+'/');
 const crumbs=id=>{const a=[];let x=id;while(x){a.unshift(x);x=parentId(x)}return a};
@@ -540,9 +548,10 @@ function showEd(v){openMobile=v;$('app').classList.toggle('open',v&&cur!==null)}
 function renderCrumbs(){
   const c=$('crumbs');c.textContent='';
   if(!cur)return;
-  const ids=cur.id?crumbs(cur.id):(cur.parent?crumbs(cur.parent).concat(['']):['']);
+  let ids=cur.id?crumbs(cur.id):(cur.parent?crumbs(cur.parent).concat(['']):['']);
   const mk=(txt,act)=>{const b=document.createElement('button');b.textContent=txt;if(act)b.addEventListener('click',act);else b.disabled=true;return b};
-  c.append(mk('메모',()=>goRoot()));
+  const fd=folderSet().has(ids[0])?ids.shift():'';
+  c.append(mk(fd||'메모',()=>goRoot()));
   ids.forEach((id,i)=>{
     const sep=document.createElement('span');sep.textContent='›';c.append(sep);
     const last=i===ids.length-1;
@@ -586,28 +595,43 @@ function dropTarget(el,target){
   el.addEventListener('dragleave',()=>el.classList.remove('drop'));
   el.addEventListener('drop',e=>{e.preventDefault();el.classList.remove('drop');const id=e.dataTransfer.getData('text/x-doc');if(id!=null)moveDoc(id,target)});
 }
+function folderNode(fd,ids){
+  const open=fd===''||LS.get('ffold:'+fd,'')!=='0';
+  const b=document.createElement('div');b.className='node root';b.tabIndex=0;b.setAttribute('role','treeitem');b.dataset.folder=fd;
+  b.setAttribute('aria-expanded',String(open));
+  if(fd!==''){const t=document.createElement('button');t.className='tw'+(open?' open':'');t.innerHTML=TW;t.tabIndex=-1;t.setAttribute('aria-label',(open?'접기':'펼치기')+': '+fd);
+    t.addEventListener('click',e=>{e.stopPropagation();LS.set('ffold:'+fd,open?'0':'1');renderList()});b.append(t)}
+  else{const t=document.createElement('span');t.className='tw none';b.append(t)}
+  b.insertAdjacentHTML('beforeend',FSVG);
+  const nm=document.createElement('span');nm.className='nm';nm.textContent=fd||'메모';
+  const c=document.createElement('span');c.className='n';c.textContent=live().filter(n=>folderOfId(idOf(n.path))===fd).length;
+  const add=document.createElement('button');add.className='act';add.innerHTML=PLUS;add.title='새 문서';add.setAttribute('aria-label',(fd||'메모')+'에 새 문서');
+  add.addEventListener('click',e=>{e.stopPropagation();if(fd)LS.set('ffold:'+fd,'1');newNote(fd)});
+  b.append(nm,c,add);
+  if(fd!==''){const m=document.createElement('button');m.className='act';m.innerHTML=MORE;m.title='폴더 메뉴';m.setAttribute('aria-label',fd+' 폴더 메뉴');
+    m.addEventListener('click',e=>{e.stopPropagation();folderMenu(fd,m)});b.append(m);
+    b.addEventListener('contextmenu',e=>{e.preventDefault();folderMenu(fd,b,e)})}
+  b.addEventListener('click',()=>{if(fd===''){goRoot();return}LS.set('ffold:'+fd,open?'0':'1');renderList()});
+  b.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();b.click()}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const all=[...document.querySelectorAll('#tree .node')],i=all.indexOf(b);all[i+(e.key==='ArrowDown'?1:-1)]?.focus()}});
+  dropTarget(b,fd);
+  return [b,open];
+}
 function renderList(){
   const tree=$('tree');tree.textContent='';
-  const ids=allIds(),q=$('q').value.trim().toLowerCase();
-  /* 루트: 메모 (유일한 폴더) */
-  const root=document.createElement('div');root.className='node root';root.tabIndex=0;root.setAttribute('role','treeitem');
-  root.setAttribute('aria-current',String(cur===null));
-  root.innerHTML=FSVG;const rn=document.createElement('span');rn.className='nm';rn.textContent='메모';
-  const rc=document.createElement('span');rc.className='n';rc.textContent=live().length;
-  const ra=document.createElement('button');ra.className='act';ra.innerHTML=PLUS;ra.title='새 문서';ra.setAttribute('aria-label','새 문서');
-  ra.addEventListener('click',e=>{e.stopPropagation();newNote('')});
-  root.append(rn,rc,ra);root.addEventListener('click',goRoot);dropTarget(root,'');
-  tree.append(root);
+  const ids=allIds(),q=$('q').value.trim().toLowerCase(),F=folderList();
   if(q){
     /* 검색: 제목·본문 일치 문서를 경로와 함께 평면 목록으로 */
     const hits=[...ids].filter(id=>{const n=docOf(id);return leaf(id).toLowerCase().includes(q)||(n?.loaded&&n.body.toLowerCase().includes(q))}).sort((a,b)=>a.localeCompare(b,'ko'));
     for(const id of hits)tree.append(nodeEl(id,1,ids,true));
     $('empty').hidden=hits.length>0;$('empty').textContent='검색 결과 없음';
-  }else{
-    const walk=(id,depth)=>{for(const k of childrenOf(id,ids)){tree.append(nodeEl(k,depth,ids,false));if(isOpen(k))walk(k,depth+1)}};
-    walk('',1);
-    $('empty').hidden=ids.size>0;$('empty').textContent=cfg.owner?'문서 없음 — + 버튼으로 새 문서':'GitHub 연결 필요';
+    return;
   }
+  const walk=(id,depth)=>{for(const k of childrenOf(id,ids)){tree.append(nodeEl(k,depth,ids,false));if(isOpen(k))walk(k,depth+1)}};
+  for(const fd of ['',...F]){
+    const [el,open]=folderNode(fd,ids);tree.append(el);
+    if(open)walk(fd,1);
+  }
+  $('empty').hidden=ids.size>0||F.length>0;$('empty').textContent=cfg.owner?'문서 없음 — + 버튼으로 새 문서':'GitHub 연결 필요';
 }
 function nodeEl(id,depth,ids,flat){
   const n=docOf(id),kids=flat?[]:childrenOf(id,ids),open=isOpen(id);
@@ -642,7 +666,7 @@ function nodeEl(id,depth,ids,flat){
   return b;
 }
 function focusNode(id){document.querySelector(`#tree .node[data-id="${CSS.escape(id)}"]`)?.focus()}
-function revealInTree(id){for(const a of crumbs(parentId(id)))LS.set('fold:'+a,'1')}
+function revealInTree(id){const fd=folderOfId(id);if(fd)LS.set('ffold:'+fd,'1');for(const a of crumbs(parentId(id)))if(a!==fd)LS.set('fold:'+a,'1')}
 
 /* 원격 목록과 로컬 DB 병합 */
 
@@ -650,10 +674,10 @@ async function loadList(){
   let t;
   try{t=await gh('GET',`${R()}/git/trees/${encodeURIComponent(cfg.branch)}?recursive=1`)}
   catch(e){if(e.status===404||e.status===409)t={tree:[]};else throw e}
-  const remote=new Map((t.tree||[]).filter(f=>f.type==='blob'&&f.path.startsWith(DIR+'/')&&(f.path.endsWith('.md')||f.path.endsWith('/.keep'))).map(f=>[f.path,f.sha]));
+  const remote=new Map((t.tree||[]).filter(f=>f.type==='blob'&&f.path.startsWith(DIR+'/')&&(f.path.endsWith('.md')||f.path.endsWith('/.keep')||f.path.endsWith('/.folder'))).map(f=>[f.path,f.sha]));
   for(const [p,sha] of remote){
     const n=db[p];
-    if(!n)db[p]=p.endsWith('/.keep')?{path:p,sha,body:'',loaded:true,pend:null,from:null,mt:0}:{path:p,sha,body:'',loaded:false,pend:null,from:null,mt:null};
+    if(!n)db[p]=/\/\.(keep|folder)$/.test(p)?{path:p,sha,body:'',loaded:true,pend:null,from:null,mt:0}:{path:p,sha,body:'',loaded:false,pend:null,from:null,mt:null};
     else if(!n.pend&&n.sha!==sha){n.sha=sha;n.loaded=false;n.mt=null}
   }
   for(const p of Object.keys(db)){const n=db[p];if(!n.pend&&!remote.has(p))delete db[p]}
@@ -748,8 +772,8 @@ async function newNote(par=''){
 }
 const fname=t=>(t.replace(/[\\/:*?"<>|#%\x00-\x1f]/g,'-').replace(/\s+/g,' ').trim().slice(0,80)||'새 문서');
 function uniqueId(par,base,self){
-  const ids=allIds();let id=join(par,base),k=2;
-  while(id!==self&&(ids.has(id)||docOf(id)))id=join(par,`${base} ${k++}`);
+  const ids=allIds(),F=folderSet();let id=join(par,base),k=2;
+  while(id!==self&&(ids.has(id)||docOf(id)||(!par&&F.has(id))))id=join(par,`${base} ${k++}`);
   return id;
 }
 async function ensureLoaded(list){
@@ -830,9 +854,50 @@ async function moveDoc(id,target){
   moveSubtree(id,newId);
   if(n)relocate(n,pathOf(newId));
   if(cur&&(cur.id===id||under(id,cur.id||''))){const nid=newId+(cur.id||'').slice(id.length);cur={id:nid,path:docOf(nid)?.path||null,parent:parentId(nid)}}
-  if(target)LS.set('fold:'+target,'1');
-  saveDb();renderList();refreshState();status(`'${target?leaf(target):'메모'}' 아래로 이동됨`);await sync();
+  if(target){if(folderSet().has(target))LS.set('ffold:'+target,'1');else LS.set('fold:'+target,'1')}
+  saveDb();renderList();refreshState();status(`'${target?leaf(target):'메모'}'(으)로 이동됨`);await sync();
 }
+/* ── 폴더 관리 ── */
+let inResolve=null;
+function prompt2(title,label,val,check){
+  $('inTitle').textContent=title;$('inLabel').textContent=label;$('inVal').value=val||'';$('inMsg').textContent='';
+  $('inDlg').showModal();$('inVal').select();
+  return new Promise(r=>inResolve={r,check});
+}
+$('inForm').addEventListener('submit',e=>{e.preventDefault();const v=$('inVal').value.trim(),err=inResolve?.check?.(v);if(err){$('inMsg').textContent=err;return}$('inDlg').close();inResolve?.r(v);inResolve=null});
+$('inNo').addEventListener('click',()=>{$('inDlg').close();inResolve?.r(null);inResolve=null});
+$('inDlg').addEventListener('cancel',()=>{inResolve?.r(null);inResolve=null});
+const fdName=v=>v.replace(/[\\/:*?"<>|#%\x00-\x1f]/g,'-').replace(/^\.+/,'').replace(/\s+/g,' ').trim().slice(0,60);
+const checkFolder=old=>v=>{const n=fdName(v);if(!n)return '이름 입력 필요';if(n==='메모')return '사용할 수 없는 이름';if(n!==old&&(folderSet().has(n)||allIds().has(n)))return '같은 이름의 폴더나 최상위 문서가 있음';return ''};
+async function newFolder(){
+  if(!cfg.owner)return openSet();
+  const v=await prompt2('새 폴더','폴더 이름','새 폴더',checkFolder(null));if(v==null)return;
+  const f=fdName(v),p=`${DIR}/${f}/.folder`;
+  db[p]={path:p,sha:db[p]?.sha||null,body:'',loaded:true,pend:'put',from:null,mt:0};
+  LS.set('ffold:'+f,'1');saveDb();renderList();refreshState();status(`'${f}' 폴더 생성됨`);await sync();
+}
+async function renameFolder(f){
+  const v=await prompt2('폴더 이름 변경','새 이름',f,checkFolder(f));if(v==null)return;
+  const nf=fdName(v);if(nf===f)return;
+  if(cur&&editing&&dirty()&&folderOfId(cur.id||cur.parent||'')===f)await save({stay:true});
+  const items=subtree(f);
+  try{await ensureLoaded(items)}catch(e){status(e.net?'오프라인 — 일부 문서가 기기에 없어 이름 변경 불가':'이름 변경 실패: '+e.message,'dirty');return}
+  moveSubtree(f,nf);
+  LS.set('ffold:'+nf,LS.get('ffold:'+f,''));
+  if(cur){const fix=x=>x&&(x===f||under(f,x))?nf+x.slice(f.length):x;cur={...cur,id:fix(cur.id),parent:fix(cur.parent)};if(cur.id)cur.path=docOf(cur.id)?.path||null}
+  saveDb();renderList();refreshState();await sync();
+}
+async function deleteFolder(f){
+  const top=childrenOf(f),n=live().filter(x=>folderOfId(idOf(x.path))===f).length;
+  if(!await ask('폴더 삭제',n?`'${f}' 폴더를 삭제합니다. 안의 문서 ${n}개는 '메모'로 이동합니다.`:`빈 폴더 '${f}'을(를) 삭제합니다.`,'삭제'))return;
+  for(const id of top)await moveDoc(id,'');
+  for(const x of subtree(f))if(isKeep(x))markDel(x);
+  saveDb();renderList();refreshState();await sync();
+}
+function folderMenu(f,anchor,ev){
+  showMenu([{text:'새 문서',act:()=>{LS.set('ffold:'+f,'1');newNote(f)}},{text:'이름 변경…',act:()=>renameFolder(f)},'-',{text:'폴더 삭제…',danger:true,act:()=>deleteFolder(f)}],anchor,ev);
+}
+$('sFolder').addEventListener('click',newFolder);
 function docMenu(id,anchor,ev){
   showMenu([
     {text:'하위 문서 추가',act:()=>{LS.set('fold:'+id,'1');newNote(id)}},
@@ -843,8 +908,12 @@ function docMenu(id,anchor,ev){
 }
 function moveMenu(id,anchor){
   const ids=[...allIds()].filter(x=>x!==id&&!under(id,x)).sort((a,b)=>a.localeCompare(b,'ko',{numeric:true}));
-  showMenu([{label:`"${leaf(id)}" 이동 위치`},{text:'메모 (최상위)',disabled:parentId(id)==='',act:()=>moveDoc(id,'')},
-    ...ids.map(x=>({text:'\u2003'.repeat(x.split('/').length)+leaf(x)+(parentId(id)===x?'  ✓':''),disabled:parentId(id)===x,act:()=>moveDoc(id,x)}))],anchor);
+  const F=folderList(),fd=folderOfId(id),items=[{label:`"${leaf(id)}" 이동 위치`}];
+  for(const f of ['',...F]){
+    items.push({text:'📁 '+(f||'메모'),disabled:parentId(id)===f,act:()=>moveDoc(id,f)});
+    for(const x of ids.filter(x=>folderOfId(x)===f)){const d=x.split('/').length-(f?1:0);items.push({text:'\u2003'.repeat(d)+leaf(x)+(parentId(id)===x?'  ✓':''),disabled:parentId(id)===x,act:()=>moveDoc(id,x)})}
+  }
+  showMenu(items,anchor);
 }
 
 /* dialogs */
