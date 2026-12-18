@@ -43,6 +43,7 @@ main{max-width:760px;margin:0 auto;padding:22px 28px 80px}
 #view table{border-collapse:collapse;font-size:14.5px;line-height:1.5;min-width:60%}
 #view th,#view td{border:1px solid light-dark(#d9d7d3,#4a4846);padding:7px 10px;text-align:left;vertical-align:top}
 #view th{font-weight:700;background:light-dark(#f5f4f1,#2a2928)}
+#view li>ul,#view li>ol{margin:.15em 0 .2em}
 #view a{color:var(--acc)}
 .msg{text-align:center;color:var(--mute);padding:80px 20px}
 .msg b{display:block;color:var(--ink2);font-size:17px;margin-bottom:6px}
@@ -60,7 +61,6 @@ footer{text-align:center;font-size:12px;color:var(--mute);padding:0 20px 40px}
 <footer id="foot" hidden>공유된 메모 · 작성자가 공유를 중지하면 이 링크는 더 이상 열리지 않습니다.</footer>
 <script>
 {
-/* 마크다운 → HTML (라이브러리 없이 동작, 오프라인 가능) */
 const esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function inl(t){
   const codes=[];
@@ -80,12 +80,20 @@ function md(L,off){
     if(/^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/.test(l)){out.push('<hr>');i++;continue}
     if(/^>\s?/.test(l)){const buf=[];while(i<L.length&&/^>\s?/.test(L[i]))buf.push(inl(L[i++].replace(/^>\s?/,'')));out.push('<blockquote><p>'+buf.join('<br>')+'</p></blockquote>');continue}
     if(LIST.test(l)){
-      const ol=/^\s*\d/.test(l),buf=[];
+      /* 들여쓰기(공백 2칸 = 1단계)에 따라 중첩 목록 */
+      let html='';const st=[];
+      const open=o=>o?'<ol>':'<ul>',close=o=>o?'</ol>':'</ul>';
       while(i<L.length&&LIST.test(L[i])){
-        const t=L[i].replace(LIST,''),k=t.match(/^\[( |x|X)\]\s*(.*)/);
-        buf.push(k?`<li class="task${k[1]===' '?'':' done'}"><label><input type="checkbox" data-line="${i+off}"${k[1]===' '?'':' checked'}><span>${inl(k[2])}</span></label></li>`:'<li>'+inl(t)+'</li>');i++;
+        const raw=L[i],sp=raw.match(/^[ \t]*/)[0].replace(/\t/g,'  ').length,ol=/^\s*\d/.test(raw);
+        const t=raw.replace(LIST,''),k=t.match(/^\[( |x|X)\]\s*(.*)/);
+        const lv=Math.min(Math.floor(sp/2),st.length);
+        if(!st.length||lv>=st.length){html+=open(ol);st.push(ol)}
+        else{html+='</li>';while(st.length-1>lv)html+=close(st.pop())+'</li>'}
+        html+=k?`<li class="task${k[1]===' '?'':' done'}"><label><input type="checkbox" data-line="${i+off}"${k[1]===' '?'':' checked'}><span>${inl(k[2])}</span></label>`:'<li>'+inl(t);
+        i++;
       }
-      out.push((ol?'<ol>':'<ul>')+buf.join('')+(ol?'</ol>':'</ul>'));continue;
+      html+='</li>';while(st.length){html+=close(st.pop());if(st.length)html+='</li>'}
+      out.push(html);continue;
     }
     if(/^\s*\|/.test(l)&&i+1<L.length&&/^\s*\|?\s*:?-{3,}/.test(L[i+1])){
       const cells=x=>x.trim().replace(/^\|/,'').replace(/(?<!\\)\|\s*$/,'').split(/(?<!\\)\|/).map(c=>inl(c.trim().replace(/\\\|/g,'|')));
@@ -99,6 +107,66 @@ function md(L,off){
     out.push('<p>'+buf.join('<br>')+'</p>');
   }
   return out.join('');
+}
+function netBadge(){
+  const b=$('net'),p=pending();
+  if(!cfg.owner){b.textContent='연결 안 됨';b.className='';return}
+  if(syncing){b.textContent='동기화 중…';b.className='pend';return}
+  if(!online){b.textContent=p?`오프라인 · 대기 ${p}`:'오프라인';b.className='off';return}
+  b.textContent=p?`대기 ${p}건`:'동기화됨';b.className=p?'pend':'ok';
+}
+function status(t,c=''){const s=$('status');s.textContent=t;s.className=c}
+function dirty(){return cur!==null&&$('body').value!==saved.body}
+function titleOf(b){
+  const l=(b.split('\n').find(x=>x.trim())||'').replace(/^\s*(#{1,6}\s+|[-*+]\s+(\[( |x|X)\]\s*)?|\d+[.)]\s+|>\s*)/,'').replace(/[*_`~]/g,'').trim();
+  return l.slice(0,80);
+}
+
+function refreshState(){
+  const on=!!cfg.owner&&cur!==null,ed=on&&editing;
+  $('welcome').hidden=on;$('pane').hidden=!on;
+  $('app').classList.toggle('open',on&&openMobile);
+  const total=live().length;
+  $('wTitle').textContent=cfg.owner?(total?'문서를 선택하세요':'문서 없음'):'GitHub 연결 필요';
+  $('wText').textContent=cfg.owner?'왼쪽 트리에서 문서를 고르거나 새 문서를 만듭니다. 문서 안에 하위 문서를 계속 만들 수 있습니다.':'설정에서 토큰을 입력하면 문서가 GitHub 비공개 저장소에 저장됩니다.';
+  $('wBtn').textContent=cfg.owner?'새 문서':'연결 설정';
+  $('body').hidden=!ed;$('view').hidden=ed;$('kids').hidden=ed||!on;
+  if(on&&!ed)renderView();
+  $('editBtn').hidden=!on||ed;
+  $('saveBtn').hidden=$('cancelBtn').hidden=$('chkBtn').hidden=!ed;
+  $('rfBtn').hidden=!on;
+  $('mvBtn').hidden=!on||ed||!cur.id;
+  $('shBtn').hidden=!on||ed||!cur.path;
+  $('delBtn').hidden=!on||ed;$('delBtn').disabled=busy||!cur?.id;
+  $('newBtn').hidden=ed;
+  $('saveBtn').disabled=busy||!dirty()||!$('body').value.trim();
+  $('edCol').classList.toggle('editing',ed);
+  renderCrumbs();
+  const n=on&&cur.path?db[cur.path]:null;
+  $('date').textContent=on?(n?.mt?longTime(n.mt):(cur.path?'':(cur.id?'빈 문서':longTime(Date.now())))):'';
+  if(on&&!busy){
+    if(ed)status(dirty()?'편집됨':'편집 중',dirty()?'dirty':'');
+    else if(n?.err)status('동기화 실패 · '+n.err,'dirty');
+    else if(n?.pend)status(online?'GitHub에 저장 중…':'기기에 저장됨 · 연결 시 반영','dirty');
+    else status('');
+  }else if(!on)status('');
+  netBadge();
+}
+function showEd(v){openMobile=v;$('app').classList.toggle('open',v&&cur!==null)}
+
+/* 상단 경로: 메모 › 상위 문서 › 현재 문서 */
+function renderCrumbs(){
+  const c=$('crumbs');c.textContent='';
+  if(!cur)return;
+  let ids=cur.id?crumbs(cur.id):(cur.parent?crumbs(cur.parent).concat(['']):['']);
+  const mk=(txt,act)=>{const b=document.createElement('button');b.textContent=txt;if(act)b.addEventListener('click',act);else b.disabled=true;return b};
+  const fd=folderSet().has(ids[0])?ids.shift():'';
+  c.append(mk(fd||'메모',()=>goRoot()));
+  ids.forEach((id,i)=>{
+    const sep=document.createElement('span');sep.textContent='›';c.append(sep);
+    const last=i===ids.length-1;
+    c.append(mk(id?leaf(id):'새 문서',last?null:()=>openDoc(id)));
+  });
 }
 const $=id=>document.getElementById(id);
 const p2=n=>String(n).padStart(2,'0');

@@ -143,6 +143,8 @@ button.tx:hover:not(:disabled){color:var(--acc)}
 #view p{margin:0 0 .75em}
 #view ul,#view ol{margin:0 0 .75em;padding-left:1.5em}
 #view li{margin:.15em 0}
+#view li>ul,#view li>ol{margin:.15em 0 .2em}
+#view li.task>ul,#view li.task>ol{padding-left:2.4em}
 #view li.task{list-style:none;margin-left:-1.5em}
 #view li.task label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
 #view li.task input{appearance:none;flex:none;width:19px;height:19px;margin:3px 0 0;border-radius:50%;border:1.5px solid var(--mute);cursor:pointer}
@@ -478,12 +480,20 @@ function md(L,off){
     if(/^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/.test(l)){out.push('<hr>');i++;continue}
     if(/^>\s?/.test(l)){const buf=[];while(i<L.length&&/^>\s?/.test(L[i]))buf.push(inl(L[i++].replace(/^>\s?/,'')));out.push('<blockquote><p>'+buf.join('<br>')+'</p></blockquote>');continue}
     if(LIST.test(l)){
-      const ol=/^\s*\d/.test(l),buf=[];
+      /* 들여쓰기(공백 2칸 = 1단계)에 따라 중첩 목록 */
+      let html='';const st=[];
+      const open=o=>o?'<ol>':'<ul>',close=o=>o?'</ol>':'</ul>';
       while(i<L.length&&LIST.test(L[i])){
-        const t=L[i].replace(LIST,''),k=t.match(/^\[( |x|X)\]\s*(.*)/);
-        buf.push(k?`<li class="task${k[1]===' '?'':' done'}"><label><input type="checkbox" data-line="${i+off}"${k[1]===' '?'':' checked'}><span>${inl(k[2])}</span></label></li>`:'<li>'+inl(t)+'</li>');i++;
+        const raw=L[i],sp=raw.match(/^[ \t]*/)[0].replace(/\t/g,'  ').length,ol=/^\s*\d/.test(raw);
+        const t=raw.replace(LIST,''),k=t.match(/^\[( |x|X)\]\s*(.*)/);
+        const lv=Math.min(Math.floor(sp/2),st.length);
+        if(!st.length||lv>=st.length){html+=open(ol);st.push(ol)}
+        else{html+='</li>';while(st.length-1>lv)html+=close(st.pop())+'</li>'}
+        html+=k?`<li class="task${k[1]===' '?'':' done'}"><label><input type="checkbox" data-line="${i+off}"${k[1]===' '?'':' checked'}><span>${inl(k[2])}</span></label>`:'<li>'+inl(t);
+        i++;
       }
-      out.push((ol?'<ol>':'<ul>')+buf.join('')+(ol?'</ol>':'</ul>'));continue;
+      html+='</li>';while(st.length){html+=close(st.pop());if(st.length)html+='</li>'}
+      out.push(html);continue;
     }
     if(/^\s*\|/.test(l)&&i+1<L.length&&/^\s*\|?\s*:?-{3,}/.test(L[i+1])){
       const cells=x=>x.trim().replace(/^\|/,'').replace(/(?<!\\)\|\s*$/,'').split(/(?<!\\)\|/).map(c=>inl(c.trim().replace(/\\\|/g,'|')));
@@ -981,7 +991,28 @@ $('body').addEventListener('input',()=>{
   dt=setTimeout(()=>{if(cur)dirty()?LS.set(draftKey(),$('body').value):LS.del(draftKey())},400);
 });
 $('body').addEventListener('keydown',e=>{
-  if(e.key==='Tab'){e.preventDefault();const t=e.target,s=t.selectionStart;t.setRangeText('  ',s,t.selectionEnd,'end');t.dispatchEvent(new Event('input'))}
+  /* Tab: 들여쓰기 · Shift+Tab: 내어쓰기 (여러 줄 선택 시 선택 줄 전체) */
+  if(e.key==='Tab'&&!e.isComposing){
+    e.preventDefault();
+    const t=e.target,v=t.value,s=t.selectionStart,en=t.selectionEnd;
+    const ls=v.lastIndexOf('\n',s-1)+1,multi=v.slice(s,en).includes('\n');
+    const le=(()=>{const x=v.indexOf('\n',en-(en>s&&v[en-1]==='\n'?1:0));return x<0?v.length:x})();
+    const lines=v.slice(ls,le).split('\n');
+    if(!e.shiftKey&&!multi&&!LIST.test(lines[0])){t.setRangeText('  ',s,en,'end')}/* 일반 줄: 커서 위치에 공백 2칸 */
+    else{
+      let d0=0,dAll=0;
+      const out=lines.map((x,i)=>{
+        if(e.shiftKey){const m=x.match(/^( {1,2}|\t)/);const r=m?m[0].length:0;if(i===0)d0=-r;dAll-=r;return x.slice(r)}
+        if(!x.trim()&&multi)return x;
+        if(i===0)d0=2;dAll+=2;return '  '+x;
+      }).join('\n');
+      t.setRangeText(out,ls,le,'preserve');
+      if(multi)t.setSelectionRange(ls,ls+out.length);
+      else{const p=Math.max(ls,s+d0);t.setSelectionRange(p,Math.max(p,en+d0))}
+    }
+    t.dispatchEvent(new Event('input'));
+    return;
+  }
   /* 체크리스트·목록 줄에서 Enter → 다음 항목 자동 생성 */
   if(e.key==='Enter'&&!e.isComposing&&!e.shiftKey){
     const t=e.target,s=t.selectionStart,ls=t.value.lastIndexOf('\n',s-1)+1,line=t.value.slice(ls,s),m=line.match(/^(\s*)([-*+]\s+\[[ xX]\]\s+|[-*+]\s+|(\d+)([.)])\s+)/);
