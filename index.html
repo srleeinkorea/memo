@@ -48,7 +48,7 @@ button.tx:hover:not(:disabled){color:var(--acc)}
 <body>
 
 <style>
-#app{height:100%;display:grid;grid-template-columns:220px 320px minmax(0,1fr)}
+#app{height:100%;display:grid;grid-template-columns:250px 320px minmax(0,1fr)}
 #app.noside{grid-template-columns:0 320px minmax(0,1fr)}
 #app.noside #side{visibility:hidden}
 
@@ -76,6 +76,11 @@ button.tx:hover:not(:disabled){color:var(--acc)}
 .folder.drop{background:var(--sel)!important}
 .folder .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 .folder .n{margin-left:auto;color:var(--mute);font-weight:400;font-size:13px}
+.folder .tw{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;min-height:0;padding:0;margin-left:-4px;margin-right:-4px;border-radius:4px;color:var(--mute);flex:none;transition:transform .15s}
+.folder .tw svg{width:11px;height:11px}
+.folder .tw.open{transform:rotate(90deg)}
+.folder .tw.none{visibility:hidden}
+.folder .guide{position:absolute;top:0;bottom:0;border-left:1px solid var(--line)}
 .folder .more{display:none;width:22px;height:22px;min-height:0;padding:0;border-radius:5px;color:var(--mute);margin-left:2px}
 .folder:hover .more,.folder:focus-within .more{display:inline-flex}
 .folder .more svg{width:15px;height:15px}
@@ -190,7 +195,7 @@ button.tx:hover:not(:disabled){color:var(--acc)}
 
 @media(max-width:1080px){
   #app,#app.noside{grid-template-columns:300px minmax(0,1fr)}
-  #side{position:fixed;inset:0 auto 0 0;width:240px;z-index:20;transform:translateX(-105%);transition:transform .2s,visibility .2s;visibility:hidden}
+  #side{position:fixed;inset:0 auto 0 0;width:270px;z-index:20;transform:translateX(-105%);transition:transform .2s,visibility .2s;visibility:hidden}
   #app.sideopen #side{transform:none;visibility:visible;box-shadow:0 0 40px rgba(0,0,0,.25)}
   #app.noside #side{visibility:hidden}
   #app.noside.sideopen #side{visibility:visible}
@@ -397,8 +402,11 @@ const folderOf=p=>{const r=p.slice(DIR.length+1),i=r.lastIndexOf('/');return i<0
 const fpath=(fd,name)=>`${DIR}/${fd?fd+'/':''}${name}.md`;
 let folder=LS.get('folder','*');/* '*'=모든 메모, ''=메모(기본), 그 외=폴더 이름 */
 const inFolder=n=>folder==='*'||folderOf(n.path)===folder;
-function allFolders(){const s=new Set();for(const n of Object.values(db))if(n.pend!=='del'){const f=folderOf(n.path);if(f)s.add(f)}return [...s].sort((a,b)=>a.localeCompare(b,'ko'))}
-const folderLabel=f=>f==='*'?'모든 메모':f===''?'메모':f;
+function allFolders(){const s=new Set();for(const n of Object.values(db))if(n.pend!=='del'){let f=folderOf(n.path);while(f){s.add(f);const i=f.lastIndexOf('/');f=i<0?'':f.slice(0,i)}}return [...s].sort((a,b)=>a.localeCompare(b,'ko'))}
+const folderLabel=f=>f==='*'?'모든 메모':f===''?'메모':f.split('/').pop();
+const folderPath=f=>f===''?'메모':['메모',...f.split('/')].join(' › ');
+const parentOf=f=>{const i=f.lastIndexOf('/');return i<0?'':f.slice(0,i)};
+const inTree=(n,f)=>{const x=folderOf(n.path);return x===f||x.startsWith(f+'/')};
 const pending=()=>Object.values(db).filter(n=>n.pend).length;
 
 const enc=s=>{const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.length;i+=8192)x+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(x)};
@@ -552,7 +560,7 @@ function renderList(){
     const p=document.createElement('span');p.className='p';const pv=preview(n);
     p.textContent=pv===null?(online?'불러오는 중…':'오프라인 — 기기에 없음'):(pv||'추가 텍스트 없음');
     s.append(d,p);b.append(t,s);
-    if(folder==='*'){const f=document.createElement('div');f.className='f';f.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l1.8 2h9a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';f.append(folderLabel(folderOf(n.path)));b.append(f)}
+    if(folder==='*'){const f=document.createElement('div');f.className='f';f.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l1.8 2h9a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';f.append(folderPath(folderOf(n.path)));b.append(f)}
     b.draggable=true;
     b.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/x-memo',n.path);e.dataTransfer.effectAllowed='move';b.classList.add('dragging')});
     b.addEventListener('dragend',()=>b.classList.remove('dragging'));
@@ -867,29 +875,51 @@ if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.registe
 /* ── 폴더 ── */
 const FSVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l1.8 2h9a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
 const ASVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8.5h8M8 12h8M8 15.5h5"/></svg>';
+/* 폴더 트리: 모든 메모 / 메모(루트) 아래 사용자 폴더를 들여써서 표시 */
+const isOpen=f=>LS.get('fold:'+f,'')!=='0';
+const TW='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>';
 function renderFolders(){
   const nav=$('folders');nav.textContent='';
-  const list=['*','',...allFolders()];
-  if(folder!=='*'&&folder!==''&&!list.includes(folder))folder='*';
-  for(const f of list){
-    const b=document.createElement('div');b.className='folder';b.tabIndex=0;b.setAttribute('role','button');
+  const all=allFolders();
+  if(folder!=='*'&&folder!==''&&!all.includes(folder))folder='*';
+  const kids=f=>all.filter(x=>parentOf(x)===f);
+  const add=(f,depth)=>{
+    const b=document.createElement('div');b.className='folder';b.tabIndex=0;b.setAttribute('role','treeitem');
     b.setAttribute('aria-current',String(f===folder));
-    b.innerHTML=f==='*'?ASVG:FSVG;
+    b.style.paddingLeft=(10+depth*16)+'px';
+    for(let d=1;d<=depth;d++){const g=document.createElement('i');g.className='guide';g.style.left=(10+d*16-9)+'px';b.append(g)}
+    const ch=f==='*'?[]:kids(f),open=isOpen(f);
+    if(f==='*'){const t=document.createElement('span');t.className='tw none';b.append(t)}
+    if(f!=='*'){
+      const t=document.createElement('button');t.className='tw'+(ch.length?(open?' open':''):' none');t.innerHTML=TW;
+      t.setAttribute('aria-label',(open?'접기':'펼치기')+': '+folderLabel(f));t.tabIndex=ch.length?0:-1;
+      t.addEventListener('click',e=>{e.stopPropagation();LS.set('fold:'+f,open?'0':'1');renderFolders()});
+      b.append(t);if(ch.length)b.setAttribute('aria-expanded',String(open));
+    }
+    b.insertAdjacentHTML('beforeend',f==='*'?ASVG:FSVG);
     const nm=document.createElement('span');nm.className='nm';nm.textContent=folderLabel(f);
     const c=document.createElement('span');c.className='n';c.textContent=live().filter(n=>f==='*'||folderOf(n.path)===f).length;
     b.append(nm,c);
-    if(f&&f!=='*'){const m=document.createElement('button');m.className='more';m.setAttribute('aria-label',f+' 폴더 메뉴');m.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg>';
+    if(f!=='*'){const m=document.createElement('button');m.className='more';m.setAttribute('aria-label',folderLabel(f)+' 폴더 메뉴');m.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg>';
       m.addEventListener('click',e=>{e.stopPropagation();folderMenu(f,m)});b.append(m);
       b.addEventListener('contextmenu',e=>{e.preventDefault();folderMenu(f,b,e)})}
     const pick=()=>{folder=f;LS.set('folder',f);$('app').classList.remove('sideopen');renderList();refreshState()};
-    b.addEventListener('click',pick);b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}});
+    b.addEventListener('click',pick);
+    b.addEventListener('keydown',e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}
+      else if(e.key==='ArrowRight'&&ch.length&&!open){LS.set('fold:'+f,'1');renderFolders()}
+      else if(e.key==='ArrowLeft'&&ch.length&&open){LS.set('fold:'+f,'0');renderFolders()}
+    });
     if(f!=='*'){
       b.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('text/x-memo')){e.preventDefault();b.classList.add('drop')}});
       b.addEventListener('dragleave',()=>b.classList.remove('drop'));
       b.addEventListener('drop',e=>{e.preventDefault();b.classList.remove('drop');const p=e.dataTransfer.getData('text/x-memo');if(p)moveNote(p,f)});
     }
     nav.append(b);
-  }
+    if(open)for(const k of ch)add(k,depth+1);
+  };
+  nav.setAttribute('role','tree');
+  add('*',0);add('',0);
 }
 /* 팝업 메뉴 */
 let menuEl=null;
@@ -910,7 +940,9 @@ function showMenu(items,anchor,ev){
 document.addEventListener('pointerdown',e=>{if(menuEl&&!menuEl.contains(e.target))closeMenu()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&menuEl){closeMenu();e.stopPropagation()}},true);
 function folderMenu(f,anchor,ev){
-  showMenu([{text:'이름 변경…',act:()=>renameFolder(f)},'-',{text:'폴더 삭제…',danger:true,act:()=>deleteFolder(f)}],anchor,ev);
+  const items=[{text:'하위 폴더 만들기…',act:()=>newFolder(f)}];
+  if(f!=='')items.push({text:'이름 변경…',act:()=>renameFolder(f)},'-',{text:'폴더 삭제…',danger:true,act:()=>deleteFolder(f)});
+  showMenu(items,anchor,ev);
 }
 /* 이름 입력 대화상자 */
 let inResolve=null;
@@ -923,11 +955,14 @@ $('inForm').addEventListener('submit',e=>{e.preventDefault();const v=$('inVal').
 $('inNo').addEventListener('click',()=>{$('inDlg').close();inResolve?.r(null);inResolve=null});
 $('inDlg').addEventListener('cancel',()=>{inResolve?.r(null);inResolve=null});
 const fdName=v=>v.replace(/[\\/:*?"<>|#%\x00-\x1f]/g,'-').replace(/\s+/g,' ').trim().slice(0,60);
-const checkFolder=old=>v=>{const n=fdName(v);if(!n)return '이름 입력 필요';if(n==='메모'||n==='모든 메모')return '사용할 수 없는 이름';if(n!==old&&allFolders().includes(n))return '같은 이름의 폴더가 있음';return ''};
-async function newFolder(){
+const join=(par,name)=>par?par+'/'+name:name;
+const checkFolder=(par,old)=>v=>{const n=fdName(v);if(!n)return '이름 입력 필요';if(!par&&(n==='메모'||n==='모든 메모'))return '사용할 수 없는 이름';const p=join(par,n);if(p!==old&&allFolders().includes(p))return '같은 위치에 같은 이름의 폴더가 있음';return ''};
+async function newFolder(par=''){
   if(!cfg.owner)return openSet();
-  const v=await prompt2('새로운 폴더','폴더 이름','새로운 폴더',checkFolder(null));if(v==null)return;
-  const f=fdName(v),p=`${DIR}/${f}/.keep`;
+  if(typeof par!=='string')par='';
+  const v=await prompt2(par?`'${folderLabel(par)}' 안에 새 폴더`:'새로운 폴더','폴더 이름','새로운 폴더',checkFolder(par,null));if(v==null)return;
+  const f=join(par,fdName(v)),p=`${DIR}/${f}/.keep`;
+  if(par)LS.set('fold:'+par,'1');
   db[p]={path:p,sha:db[p]?.sha||null,body:'',loaded:true,pend:'put',from:null,mt:0};
   folder=f;LS.set('folder',f);saveDb();renderList();refreshState();await sync();
 }
@@ -957,28 +992,32 @@ async function moveNote(path,fd){
   saveDb();renderList();refreshState();status(`'${folderLabel(fd)}'(으)로 이동됨`);await sync();
 }
 async function renameFolder(f){
-  const v=await prompt2('폴더 이름 변경','새 이름',f,checkFolder(f));if(v==null)return;
-  const nf=fdName(v);if(nf===f)return;
-  const items=Object.values(db).filter(n=>n.pend!=='del'&&folderOf(n.path)===f);
+  const par=parentOf(f);
+  const v=await prompt2('폴더 이름 변경','새 이름',folderLabel(f),checkFolder(par,f));if(v==null)return;
+  const nf=join(par,fdName(v));if(nf===f)return;
+  const items=Object.values(db).filter(n=>n.pend!=='del'&&inTree(n,f));
   try{await ensureLoaded(items)}catch(e){status(e.net?'오프라인 — 일부 메모가 기기에 없어 이름 변경 불가':'이름 변경 실패: '+e.message,'dirty');return}
-  for(const n of items){const np=isKeep(n)?`${DIR}/${nf}/.keep`:uniquePath(nameOf(n.path),null,nf);relocate(n,np)}
-  if(!items.some(isKeep)){const p=`${DIR}/${nf}/.keep`;db[p]={path:p,sha:null,body:'',loaded:true,pend:'put',from:null,mt:0}}
-  if(folder===f){folder=nf;LS.set('folder',nf)}
+  for(const n of items){const sub=nf+folderOf(n.path).slice(f.length);const np=isKeep(n)?`${DIR}/${sub}/.keep`:uniquePath(nameOf(n.path),null,sub);relocate(n,np)}
+  if(!items.some(n=>isKeep(n)&&folderOf(n.path)===nf)&&!db[`${DIR}/${nf}/.keep`]){const p=`${DIR}/${nf}/.keep`;db[p]={path:p,sha:null,body:'',loaded:true,pend:'put',from:null,mt:0}}
+  if(folder===f||folder.startsWith(f+'/')){folder=nf+folder.slice(f.length);LS.set('folder',folder)}
+  if(LS.get('fold:'+f,'')!=='')LS.set('fold:'+nf,LS.get('fold:'+f,''));
   saveDb();renderList();refreshState();await sync();
 }
 async function deleteFolder(f){
-  const notes=live().filter(n=>folderOf(n.path)===f);
-  if(!await ask('폴더 삭제',notes.length?`'${f}' 폴더를 삭제합니다. 안의 메모 ${notes.length}개는 '메모' 폴더로 이동합니다.`:`빈 폴더 '${f}'을(를) 삭제합니다.`,'삭제'))return;
+  const par=parentOf(f);
+  const notes=live().filter(n=>inTree(n,f)),subs=allFolders().filter(x=>x.startsWith(f+'/')).length;
+  const msg=(subs?`'${folderLabel(f)}' 폴더와 하위 폴더 ${subs}개를 삭제합니다.`:`'${folderLabel(f)}' 폴더를 삭제합니다.`)+(notes.length?` 안의 메모 ${notes.length}개는 '${folderLabel(par)}' 폴더로 이동합니다.`:'');
+  if(!await ask('폴더 삭제',msg,'삭제'))return;
   try{await ensureLoaded(notes)}catch(e){status(e.net?'오프라인 — 일부 메모가 기기에 없어 삭제 불가':'삭제 실패: '+e.message,'dirty');return}
-  for(const n of notes)relocate(n,uniquePath(nameOf(n.path),null,''));
-  for(const n of Object.values(db))if(isKeep(n)&&folderOf(n.path)===f){if(!n.sha&&!n.from)delete db[n.path];else{n.pend='del';n.err=null}}
-  if(folder===f){folder='';LS.set('folder','')}
+  for(const n of notes)relocate(n,uniquePath(nameOf(n.path),null,par));
+  for(const n of Object.values(db))if(isKeep(n)&&inTree(n,f)){if(!n.sha&&!n.from)delete db[n.path];else{n.pend='del';n.err=null}}
+  if(folder===f||folder.startsWith(f+'/')){folder=par;LS.set('folder',par)}
   saveDb();renderList();refreshState();await sync();
 }
 $('nfBtn').addEventListener('click',newFolder);
 $('mvBtn').addEventListener('click',()=>{
   if(!cur?.path)return;const here=folderOf(cur.path);
-  showMenu([{label:'다음 폴더로 이동'},...['',...allFolders()].map(f=>({text:folderLabel(f)+(f===here?'  ✓':''),disabled:f===here,act:()=>moveNote(cur.path,f)})),'-',{text:'새로운 폴더로 이동…',act:async()=>{const p=cur.path;const v=await prompt2('새로운 폴더','폴더 이름','새로운 폴더',checkFolder(null));if(v==null)return;const f=fdName(v);await moveNote(p,f)}}],$('mvBtn'));
+  showMenu([{label:'다음 폴더로 이동'},...['',...allFolders()].map(f=>({text:'\u2003'.repeat(f?f.split('/').length:0)+folderLabel(f)+(f===here?'  ✓':''),disabled:f===here,act:()=>moveNote(cur.path,f)})),'-',{text:'새로운 폴더로 이동…',act:async()=>{const p=cur.path;const v=await prompt2('새로운 폴더','폴더 이름','새로운 폴더',checkFolder('',null));if(v==null)return;const f=fdName(v);await moveNote(p,f)}}],$('mvBtn'));
 });
 
 /* ── 공유: 비공개 Gist 링크(읽기 전용 화면) + 내용 보내기 ── */
