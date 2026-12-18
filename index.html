@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>메모장</title>
 <meta name="description" content="GitHub 저장소에 저장되는 개인 메모장">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#ff4a1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -30,12 +35,15 @@ header h1 b{color:var(--acc)}
 #repoTag{font-size:13px;color:var(--mute);margin-inline-start:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header .sp{flex:1}
 #menuBtn{display:none}
+#net{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--side);white-space:nowrap;min-height:0}
+#net.off{background:#3a3a3a;color:#fff}#net.pend{background:var(--acc);color:#fff}#net.ok{color:var(--ok)}
 </style>
 <header>
   <button id="menuBtn" class="ghost" aria-label="메모 목록">☰</button>
   <h1>메모<b>.</b></h1>
   <span id="repoTag">연결 안 됨</span>
   <span class="sp"></span>
+  <button id="net" title="지금 동기화">—</button>
   <button id="setBtn" class="ghost">설정</button>
 </header>
 
@@ -135,20 +143,39 @@ const $=id=>document.getElementById(id);
 const LS={get(k,d){try{return localStorage.getItem('memo.'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('memo.'+k,v)}catch{}},del(k){try{localStorage.removeItem('memo.'+k)}catch{}}};
 const DIR='notes';
 let cfg={tok:LS.get('tok',''),repo:LS.get('repo','memo-notes'),branch:LS.get('branch','main'),owner:LS.get('owner','')};
-let notes=[],cur=null,saved={title:'',body:''},busy=false,editing=false;
+/* 로컬 DB: path → {path,sha,body,loaded,pend:null|'put'|'del',from:{path,sha}|null,err} */
+let db={},cur=null,saved={title:'',body:''},busy=false,editing=false,syncing=false,online=navigator.onLine;
+const dbKey=()=>'db:'+cfg.owner+'/'+cfg.repo+'@'+cfg.branch;
+function loadDb(){try{db=JSON.parse(LS.get(dbKey(),'{}'))||{}}catch{db={}}}
+function saveDb(){LS.set(dbKey(),JSON.stringify(db))}
+const nameOf=p=>p.split('/').pop().replace(/\.md$/,'');
+const live=()=>Object.values(db).filter(n=>n.pend!=='del');
+const pending=()=>Object.values(db).filter(n=>n.pend).length;
 
 const enc=s=>{const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.length;i+=8192)x+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(x)};
 const dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
 const pathURL=p=>p.split('/').map(encodeURIComponent).join('/');
 
 async function gh(method,url,body){
-  const r=await fetch('https://api.github.com'+url,{method,headers:{Authorization:'Bearer '+cfg.tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  let r;
+  try{r=await fetch('https://api.github.com'+url,{method,headers:{Authorization:'Bearer '+cfg.tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'})}
+  catch(e){setOnline(false);const x=new Error('오프라인');x.net=true;throw x}
+  setOnline(true);
   if(r.status===204)return null;
   const j=await r.json().catch(()=>({}));
   if(!r.ok){const e=new Error(j.message||('HTTP '+r.status));e.status=r.status;throw e}
   return j;
 }
 const R=()=>`/repos/${cfg.owner}/${cfg.repo}`;
+
+function setOnline(v){if(online!==v){online=v;netBadge()}}
+function netBadge(){
+  const b=$('net'),p=pending();
+  if(!cfg.owner){b.textContent='연결 안 됨';b.className='';return}
+  if(syncing){b.textContent='동기화 중…';b.className='pend';return}
+  if(!online){b.textContent=p?`오프라인 · 대기 ${p}`:'오프라인';b.className='off';return}
+  b.textContent=p?`미동기화 ${p}`:'동기화됨';b.className=p?'pend':'ok';
+}
 
 function status(t,c=''){const s=$('status');s.textContent=t;s.className=c}
 function dirty(){return cur!==null&&($('title').value!==saved.title||$('body').value!==saved.body)}
@@ -165,40 +192,77 @@ function refreshState(){
   const sec=document.querySelector('.ed');sec.classList.toggle('editing',ed);sec.classList.toggle('view',on&&!ed);
   $('mode').textContent=on?(ed?'편집 중 ·':'보기 ·'):'';
   $('count').textContent=$('body').value.length.toLocaleString()+'자';
-  if(on&&!busy)status(dirty()?'변경됨 — 저장 필요':(cur.path?'저장됨':'새 메모'),dirty()?'dirty':(cur.path?'ok':''));
-}
-function startEdit(){if(!cur||editing)return;editing=true;refreshState();const b=$('body');b.focus();b.setSelectionRange(b.value.length,b.value.length)}
-async function cancelEdit(){
-  if(!editing)return;
-  if(dirty()&&!await ask('편집 취소','저장하지 않은 변경 사항을 버립니다.','버리기'))return;
-  LS.del('draft:'+(cur.path||'new'));
-  editing=false;
-  if(!cur.path){cur=null;$('title').value='';$('body').value='';status('취소됨')}
-  else{$('title').value=saved.title;$('body').value=saved.body}
-  renderList();refreshState();
+  if(on&&!busy){
+    const n=cur.path&&db[cur.path];
+    if(dirty())status('변경됨 — 저장 필요','dirty');
+    else if(n?.err)status('동기화 실패: '+n.err,'dirty');
+    else if(n?.pend)status('기기에 저장됨 · GitHub 반영 대기','dirty');
+    else status(cur.path?'저장됨':'새 메모',cur.path?'ok':'');
+  }
+  netBadge();
 }
 
 function renderList(){
   const q=$('q').value.trim().toLowerCase();
-  const rows=notes.filter(n=>n.name.toLowerCase().includes(q));
+  const rows=live().filter(n=>nameOf(n.path).toLowerCase().includes(q)).sort((a,b)=>nameOf(b.path).localeCompare(nameOf(a.path),'ko'));
   const ul=$('list');ul.textContent='';
   for(const n of rows){
     const li=document.createElement('li'),b=document.createElement('button');
-    b.textContent=n.name.replace(/\.md$/,'');
+    b.textContent=(n.pend?'● ':'')+nameOf(n.path);
+    if(!n.loaded&&!online)b.style.opacity=.5;
+    b.title=n.err?'동기화 실패: '+n.err:n.pend?'GitHub 반영 대기':(!n.loaded?'아직 기기에 없음 (온라인에서 열기 필요)':'');
     b.setAttribute('aria-current',String(cur?.path===n.path));
     b.addEventListener('click',()=>openNote(n.path));
     li.append(b);ul.append(li);
   }
   $('empty').hidden=rows.length>0;
-  $('empty').textContent=cfg.owner?(notes.length?'검색 결과 없음':'메모 없음'):'GitHub 연결 필요';
+  $('empty').textContent=cfg.owner?(live().length?'검색 결과 없음':'메모 없음'):'GitHub 연결 필요';
 }
 
+/* 원격 목록과 로컬 DB 병합 */
 async function loadList(){
+  let j;
+  try{j=await gh('GET',`${R()}/contents/${DIR}?ref=${encodeURIComponent(cfg.branch)}`)}
+  catch(e){if(e.status===404||e.status===409)j=[];else throw e}
+  const remote=new Map((Array.isArray(j)?j:[]).filter(f=>f.type==='file'&&f.name.endsWith('.md')).map(f=>[f.path,f.sha]));
+  for(const [p,sha] of remote){
+    const n=db[p];
+    if(!n)db[p]={path:p,sha,body:'',loaded:false,pend:null,from:null};
+    else if(!n.pend&&n.sha!==sha){n.sha=sha;n.loaded=false}
+  }
+  for(const p of Object.keys(db)){const n=db[p];if(!n.pend&&!remote.has(p))delete db[p]}
+  saveDb();renderList();
+}
+
+/* 대기 중인 변경을 GitHub에 반영 */
+async function sync(){
+  if(syncing||!cfg.owner||!cfg.tok||!pending())return netBadge();
+  syncing=true;netBadge();
   try{
-    const j=await gh('GET',`${R()}/contents/${DIR}?ref=${encodeURIComponent(cfg.branch)}`);
-    notes=(Array.isArray(j)?j:[]).filter(f=>f.type==='file'&&f.name.endsWith('.md')).map(f=>({name:f.name,path:f.path,sha:f.sha})).sort((a,b)=>b.name.localeCompare(a.name,'ko'));
-  }catch(e){if(e.status===404)notes=[];else throw e}
-  renderList();
+    for(const n of Object.values(db)){
+      if(!n.pend)continue;
+      try{
+        if(n.pend==='put'){
+          const res=await gh('PUT',`${R()}/contents/${pathURL(n.path)}`,{message:(n.sha?'Update ':'Add ')+n.path,content:enc(n.body),branch:cfg.branch,...(n.sha?{sha:n.sha}:{})});
+          n.sha=res.content.sha;n.pend=null;n.err=null;n.loaded=true;
+          if(n.from){await delRemote(n.from.path,n.from.sha,'Rename '+n.from.path+' → '+n.path);n.from=null}
+        }else{
+          if(n.sha)await delRemote(n.path,n.sha,'Delete '+n.path);
+          if(n.from)await delRemote(n.from.path,n.from.sha,'Delete '+n.from.path);
+          delete db[n.path];
+        }
+      }catch(e){
+        if(e.net)throw e;
+        n.err=e.status===409||e.status===422?'GitHub 쪽 내용과 충돌':e.message;
+      }
+      saveDb();
+    }
+  }catch(e){/* 오프라인: 다음 기회에 재시도 */}
+  syncing=false;saveDb();renderList();refreshState();
+}
+async function delRemote(path,sha,msg){
+  try{await gh('DELETE',`${R()}/contents/${pathURL(path)}`,{message:msg,sha,branch:cfg.branch})}
+  catch(e){if(e.status!==404)throw e}
 }
 
 async function guard(){
@@ -209,61 +273,72 @@ async function guard(){
 async function openNote(path){
   if(cur?.path===path)return closeSide();
   if(!await guard())return;
-  busy=true;status('불러오는 중…');
-  try{
-    const j=await gh('GET',`${R()}/contents/${pathURL(path)}?ref=${encodeURIComponent(cfg.branch)}`);
-    const body=dec(j.content);
-    cur={path:j.path,sha:j.sha};
-    saved={title:j.name.replace(/\.md$/,''),body};
-    $('title').value=saved.title;
-    const draft=LS.get('draft:'+j.path,null);
-    $('body').value=draft!==null&&draft!==body?draft:body;
-    editing=dirty();
-    LS.set('last',j.path);
-  }catch(e){status('불러오기 실패: '+e.message,'dirty')}
-  busy=false;renderList();refreshState();closeSide();
-  if(LS.get('draft:'+(cur?.path),null)!==null&&dirty())status('이 브라우저의 미저장 초안 복원됨','dirty');
+  const n=db[path];if(!n)return;
+  if(!n.pend&&(!n.loaded||online)){
+    busy=true;status('불러오는 중…');
+    try{
+      const j=await gh('GET',`${R()}/contents/${pathURL(path)}?ref=${encodeURIComponent(cfg.branch)}`);
+      n.body=dec(j.content);n.sha=j.sha;n.loaded=true;saveDb();
+    }catch(e){
+      if(!n.loaded){busy=false;status(e.net?'오프라인 — 이 메모는 아직 기기에 저장되지 않았습니다':'불러오기 실패: '+e.message,'dirty');return}
+    }
+    busy=false;
+  }
+  cur={path};saved={title:nameOf(path),body:n.body};
+  $('title').value=saved.title;
+  const draft=LS.get('draft:'+path,null);
+  $('body').value=draft!==null&&draft!==n.body?draft:n.body;
+  editing=dirty();LS.set('last',path);
+  renderList();refreshState();closeSide();
+  if(editing)status('이 브라우저의 미저장 초안 복원됨','dirty');
 }
 
 function stamp(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}${p(d.getMinutes())}`}
 async function newNote(){
   if(!cfg.owner)return openSet();
   if(!await guard())return;
-  cur={path:null,sha:null};saved={title:'',body:''};
+  cur={path:null};saved={title:'',body:''};
   $('title').value='메모 '+stamp();$('body').value='';
   editing=true;renderList();refreshState();closeSide();$('body').focus();
 }
 const fname=t=>(t.trim().replace(/[\\/:*?"<>|#%\x00-\x1f]/g,'-').replace(/\s+/g,' ').slice(0,100)||'제목 없음')+'.md';
 
+/* 저장: 기기에 즉시 기록 → 온라인이면 바로 GitHub 반영 */
 async function save(){
   if(!editing||$('saveBtn').disabled)return;
-  busy=true;refreshState();status('저장 중…');
   const title=$('title').value,body=$('body').value,path=DIR+'/'+fname(title);
-  try{
-    const renamed=cur.path&&cur.path!==path;
-    if((!cur.path||renamed)&&notes.some(n=>n.path===path))throw new Error('같은 제목의 메모가 이미 있습니다');
-    const res=await gh('PUT',`${R()}/contents/${pathURL(path)}`,{message:(cur.path?'Update ':'Add ')+path,content:enc(body),branch:cfg.branch,...(cur.path&&!renamed?{sha:cur.sha}:{})});
-    if(renamed){await gh('DELETE',`${R()}/contents/${pathURL(cur.path)}`,{message:'Rename '+cur.path+' → '+path,sha:cur.sha,branch:cfg.branch});LS.del('draft:'+cur.path)}
-    LS.del('draft:'+(cur.path||'new'));LS.del('draft:'+path);
-    cur={path,sha:res.content.sha};saved={title:fname(title).replace(/\.md$/,''),body};
-    $('title').value=saved.title;LS.set('last',path);
-    busy=false;editing=false;await loadList();refreshState();status('저장됨 · '+stamp().slice(11,13)+':'+stamp().slice(13),'ok');
-  }catch(e){
-    busy=false;refreshState();
-    status(e.status===409?'충돌: 다른 곳에서 수정됨 — 다시 열어 확인 필요':'저장 실패: '+e.message,'dirty');
+  const old=cur.path?db[cur.path]:null;
+  if(path!==cur.path&&db[path]&&db[path].pend!=='del')return status('같은 제목의 메모가 이미 있습니다','dirty');
+  if(!old){
+    const gone=db[path];/* 삭제 대기 중인 같은 경로 재사용 */
+    db[path]={path,sha:gone?.sha||null,body,loaded:true,pend:'put',from:gone?.from||null};
+  }else if(path===cur.path){
+    Object.assign(old,{body,pend:'put',err:null,loaded:true});
+  }else{
+    delete db[cur.path];
+    const from=old.from||(old.sha?{path:old.path,sha:old.sha}:null);
+    db[path]={path,sha:null,body,loaded:true,pend:'put',from:from&&from.path!==path?from:null};
+    if(from&&from.path===path)db[path].sha=from.sha;
+    LS.del('draft:'+cur.path);
   }
+  saveDb();
+  LS.del('draft:'+(cur.path||'new'));LS.del('draft:'+path);
+  cur={path};saved={title:nameOf(path),body};$('title').value=saved.title;LS.set('last',path);
+  editing=false;renderList();refreshState();
+  await sync();
+  if(!db[path]?.pend)status('저장됨 · '+stamp().slice(11,13)+':'+stamp().slice(13),'ok');
 }
 
 async function del(){
   if(!cur?.path)return;
   if(!await ask('메모 삭제',`"${saved.title}" 메모를 삭제합니다. GitHub 커밋 기록에는 남아 복구 가능합니다.`,'삭제'))return;
-  busy=true;status('삭제 중…');
-  try{
-    await gh('DELETE',`${R()}/contents/${pathURL(cur.path)}`,{message:'Delete '+cur.path,sha:cur.sha,branch:cfg.branch});
-    LS.del('draft:'+cur.path);LS.del('last');
-    cur=null;editing=false;saved={title:'',body:''};$('title').value='';$('body').value='';
-    busy=false;await loadList();status('삭제됨');refreshState();
-  }catch(e){busy=false;status('삭제 실패: '+e.message,'dirty')}
+  const n=db[cur.path];
+  if(n){if(!n.sha&&!n.from)delete db[cur.path];else{n.pend='del';n.err=null}}
+  saveDb();LS.del('draft:'+cur.path);LS.del('last');
+  cur=null;editing=false;saved={title:'',body:''};$('title').value='';$('body').value='';
+  renderList();refreshState();status(online?'삭제 중…':'삭제됨 · GitHub 반영 대기');
+  await sync();
+  if(online&&!pending())status('삭제됨');
 }
 
 /* dialogs */
@@ -277,30 +352,45 @@ function setMsg(t,err){$('setMsg').textContent=t;$('setMsg').className=err?'err'
 function openSet(){$('tok').value=cfg.tok;$('repo').value=cfg.repo;$('branch').value=cfg.branch;$('mkRepo').hidden=true;setMsg('');$('setDlg').showModal()}
 $('setBtn').addEventListener('click',openSet);
 $('setClose').addEventListener('click',()=>$('setDlg').close());
-$('logout').addEventListener('click',()=>{LS.del('tok');LS.del('owner');cfg.tok='';cfg.owner='';$('tok').value='';notes=[];cur=null;renderList();$('repoTag').textContent='연결 안 됨';setMsg('토큰 삭제됨');refreshState()});
+$('logout').addEventListener('click',async()=>{
+  if(pending()&&!await ask('토큰 삭제',`GitHub에 아직 반영되지 않은 변경 ${pending()}건이 있습니다. 기기에는 남아 있으며, 다시 연결하면 반영됩니다.`,'삭제'))return;
+  LS.del('tok');LS.del('owner');cfg.tok='';cfg.owner='';$('tok').value='';cur=null;db={};renderList();$('repoTag').textContent='연결 안 됨';setMsg('토큰 삭제됨');refreshState();
+});
 
-async function connect(){
-  cfg.tok=$('tok').value.trim();cfg.repo=$('repo').value.trim()||'memo-notes';cfg.branch=$('branch').value.trim()||'main';
+function enter(){
+  $('repoTag').textContent=`${cfg.owner}/${cfg.repo}`;
+  loadDb();renderList();
+  const last=LS.get('last','');
+  if(last&&db[last]?.loaded&&!cur)openNote(last);else refreshState();
+}
+async function connect(fromBoot){
+  cfg.tok=$('tok').value.trim()||cfg.tok;cfg.repo=$('repo').value.trim()||'memo-notes';cfg.branch=$('branch').value.trim()||'main';
   if(!cfg.tok)return setMsg('토큰 입력 필요',true);
   setMsg('확인 중…');
   try{
-    const u=await gh('GET','/user');cfg.owner=u.login;
+    const u=await gh('GET','/user');
+    const changed=cfg.owner!==u.login;cfg.owner=u.login;
     try{await gh('GET',R())}catch(e){
-      if(e.status===404){$('mkRepo').hidden=false;return setMsg(`${cfg.owner}/${cfg.repo} 저장소 없음 — 생성하거나 이름 수정`,true)}
+      if(e.status===404){$('mkRepo').hidden=false;if(!$('setDlg').open)$('setDlg').showModal();return setMsg(`${cfg.owner}/${cfg.repo} 저장소 없음 — 생성하거나 이름 수정`,true)}
       throw e;
     }
     LS.set('tok',cfg.tok);LS.set('repo',cfg.repo);LS.set('branch',cfg.branch);LS.set('owner',cfg.owner);
-    $('repoTag').textContent=`${cfg.owner}/${cfg.repo}`;
-    await loadList();$('setDlg').close();
-    const last=LS.get('last','');
-    if(last&&notes.some(n=>n.path===last))openNote(last);else refreshState();
-    if(!cur)status('연결됨 — 메모 선택 또는 새 메모');
-  }catch(e){cfg.owner='';setMsg(e.status===401?'토큰이 유효하지 않습니다':'연결 실패: '+e.message,true)}
+    if(changed||!fromBoot)enter();
+    $('setDlg').close();
+    await sync();await loadList();
+    if(!cur){const last=LS.get('last','');if(last&&db[last])openNote(last);else{refreshState();status('연결됨 — 메모 선택 또는 새 메모')}}
+    else refreshState();
+  }catch(e){
+    if(e.net&&cfg.owner){$('setDlg').close();enter();status('오프라인 — 기기에 저장된 메모로 작업합니다');return}
+    if(!fromBoot)cfg.owner='';
+    if(!$('setDlg').open)$('setDlg').showModal();
+    setMsg(e.net?'오프라인 — 처음 연결은 온라인에서 필요합니다':e.status===401?'토큰이 유효하지 않습니다':'연결 실패: '+e.message,true);
+  }
 }
-$('setForm').addEventListener('submit',e=>{e.preventDefault();connect()});
+$('setForm').addEventListener('submit',e=>{e.preventDefault();connect(false)});
 $('mkRepo').addEventListener('click',async()=>{
   setMsg('저장소 생성 중…');
-  try{await gh('POST','/user/repos',{name:cfg.repo,private:true,auto_init:true,description:'메모장 데이터 (비공개)'});$('mkRepo').hidden=true;await new Promise(r=>setTimeout(r,1500));connect()}
+  try{await gh('POST','/user/repos',{name:cfg.repo,private:true,auto_init:true,description:'메모장 데이터 (비공개)'});$('mkRepo').hidden=true;await new Promise(r=>setTimeout(r,1500));connect(false)}
   catch(e){setMsg('생성 실패: '+e.message+' — GitHub에서 직접 생성하거나, 토큰에 저장소 생성 권한(Administration 쓰기) 부여 필요',true)}
 });
 
@@ -310,7 +400,17 @@ for(const id of['title','body'])$(id).addEventListener('input',()=>{
   refreshState();clearTimeout(dt);
   dt=setTimeout(()=>{if(cur)dirty()?LS.set('draft:'+(cur.path||'new'),$('body').value):LS.del('draft:'+(cur.path||'new'))},400);
 });
-$('body').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const t=e.target,s=t.selectionStart;t.setRangeText('  ',s,t.selectionEnd,'end');t.dispatchEvent(new Event('input'))}});
+$('body').addEventListener('keydown',e=>{if(e.key==='Tab'&&editing){e.preventDefault();const t=e.target,s=t.selectionStart;t.setRangeText('  ',s,t.selectionEnd,'end');t.dispatchEvent(new Event('input'))}});
+function startEdit(){if(!cur||editing)return;editing=true;refreshState();const b=$('body');b.focus();b.setSelectionRange(b.value.length,b.value.length)}
+async function cancelEdit(){
+  if(!editing)return;
+  if(dirty()&&!await ask('편집 취소','저장하지 않은 변경 사항을 버립니다.','버리기'))return;
+  LS.del('draft:'+(cur.path||'new'));
+  editing=false;
+  if(!cur.path){cur=null;$('title').value='';$('body').value='';status('취소됨')}
+  else{$('title').value=saved.title;$('body').value=saved.body}
+  renderList();refreshState();
+}
 addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save()}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='e'){e.preventDefault();startEdit()}
@@ -323,13 +423,22 @@ $('saveBtn').addEventListener('click',save);
 $('delBtn').addEventListener('click',del);
 $('newBtn').addEventListener('click',newNote);
 $('q').addEventListener('input',renderList);
+$('net').addEventListener('click',async()=>{if(!cfg.owner)return openSet();await sync();if(online)try{await loadList()}catch{}refreshState()});
 function closeSide(){$('side').classList.remove('open')}
 $('menuBtn').addEventListener('click',()=>$('side').classList.toggle('open'));
 addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=''}});
+addEventListener('online',()=>{online=true;if(cfg.owner)sync().then(()=>loadList()).catch(()=>{}).finally(refreshState)});
+addEventListener('offline',()=>{online=false;refreshState()});
+setInterval(()=>{if(online&&cfg.owner&&pending())sync()},60000);
+
+/* 오프라인 앱 실행: 서비스 워커 등록 */
+if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* boot */
 renderList();refreshState();
-if(cfg.tok){$('tok').value=cfg.tok;$('repo').value=cfg.repo;$('branch').value=cfg.branch;connect()}else openSet();
+if(cfg.tok&&cfg.owner){$('tok').value=cfg.tok;$('repo').value=cfg.repo;$('branch').value=cfg.branch;enter();connect(true)}
+else if(cfg.tok){$('tok').value=cfg.tok;connect(false)}
+else openSet();
 }
 </script>
 </body>
