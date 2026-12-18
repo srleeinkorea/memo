@@ -89,8 +89,9 @@ button.tx:hover:not(:disabled){color:var(--acc)}
 #repoTag{padding:4px 18px;font-size:11.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
 .sfoot{flex:none;display:flex;align-items:center;gap:4px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 .sfoot .sp{flex:1}
-#sNew,#sFolder{color:var(--ink2);font-size:13px;padding:0 7px}
-#sNew svg,#sFolder svg{width:16px;height:16px}
+#sNew,#sFolder,#instBtn{color:var(--ink2);font-size:13px;padding:0 7px}
+#sNew svg,#sFolder svg,#instBtn svg{width:16px;height:16px}
+#instBtn{color:var(--acc);font-weight:600}
 #net{font-size:12px;color:var(--mute);gap:6px;padding:0 8px}
 #net::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--mute)}
 #net.ok::before{background:#34c759}#net.pend::before{background:var(--accFill)}#net.off::before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--mute)}
@@ -113,6 +114,7 @@ button.tx:hover:not(:disabled){color:var(--acc)}
       <button id="sFolder" title="새 폴더"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l1.8 2h9a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5h5"/></svg>새 폴더</button>
       <span class="sp"></span>
       <button id="net" title="지금 동기화">—</button>
+      <button id="instBtn" title="독립 창 앱으로 설치" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 7.5v6M9.5 11l2.5 2.5 2.5-2.5M8 20.5h8"/></svg>앱 설치</button>
       <button id="setBtn" aria-label="설정" title="GitHub 연결 설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </div>
   </aside>
@@ -311,6 +313,14 @@ button.rf:hover:not(:disabled){color:var(--acc)}
         <label>모델<input id="aiModel" list="aiModels" value="claude-sonnet-5-5"><datalist id="aiModels"><option value="claude-sonnet-5-5"><option value="claude-opus-5-5"><option value="claude-haiku-5-5"></datalist></label>
         <label>선호 어조·문체 기준 <small>정제 시 이 기준을 그대로 적용</small><textarea id="aiStyle" rows="9"></textarea></label>
         <div class="row2"><button type="button" id="aiReset" class="bt">기본 문체로 되돌리기</button><span class="sp"></span><button type="button" id="aiSave" class="bt def">정제 설정 저장</button></div>
+      </div>
+    </details>
+    <details id="appSec">
+      <summary>독립 창 앱으로 설치 <small id="appState"></small></summary>
+      <div class="stack">
+        <p class="shp" id="appHelp">설치하면 브라우저 주소창 없는 별도 창으로 열리고, 바탕화면·시작 메뉴·작업 표시줄에 "메모" 아이콘이 생김. 오프라인에서도 실행 가능.</p>
+        <div class="row2" style="justify-content:flex-start"><button type="button" id="instBtn2" class="bt def">앱 설치</button></div>
+        <p class="shp">설치 버튼이 동작하지 않으면: 크롬 — 주소창 오른쪽 설치 아이콘 또는 메뉴(⋮) → 캐스트, 저장, 공유 → 페이지를 앱으로 설치 / 엣지 — 메뉴(…) → 앱 → 이 사이트를 앱으로 설치</p>
       </div>
     </details>
     <p id="setMsg"></p>
@@ -1354,11 +1364,36 @@ fillAi();
  const f=k=>k.replace('M+',mac?'⌘':'Ctrl+').replace('A+',mac?'⌥':'Alt+');
  document.querySelectorAll('[data-k]').forEach(e=>e.textContent=f(e.dataset.k));
  document.querySelectorAll('[data-t]').forEach(e=>{const[a,b]=e.dataset.t.split('|');e.title=`${a} (${f(b)})`});}
+/* ── 독립 창 앱 설치 (PWA) ── */
+let instEvt=null;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: minimal-ui)').matches||navigator.standalone===true;
+function instState(){
+  const inApp=standalone();
+  $('instBtn').hidden=inApp||!instEvt;
+  $('appState').textContent=inApp?'· 앱으로 실행 중':(instEvt?'· 설치 가능':'· 브라우저 메뉴에서 설치');
+  $('instBtn2').disabled=inApp;$('instBtn2').textContent=inApp?'설치됨':'앱 설치';
+}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;instState()});
+addEventListener('appinstalled',()=>{instEvt=null;instState();status('앱 설치됨 — 바탕화면·시작 메뉴의 "메모" 아이콘으로 실행')});
+async function installApp(){
+  if(!instEvt){$('appSec').open=true;if(!$('setDlg').open)openSet();setMsg('이 브라우저에서는 메뉴에서 직접 설치 — 아래 안내 참고');return}
+  instEvt.prompt();const r=await instEvt.userChoice.catch(()=>({}));
+  if(r.outcome==='accepted'){instEvt=null}instState();
+}
+$('instBtn').addEventListener('click',installApp);
+$('instBtn2').addEventListener('click',installApp);
+matchMedia('(display-mode: standalone)').addEventListener?.('change',instState);
+instState();
+/* 바로가기 "새 문서" (./?new=1) */
+const wantNew=new URLSearchParams(location.search).has('new');
+if(location.search)try{history.replaceState(null,'',location.pathname+location.hash)}catch{}
+
 /* 시작 */
 renderList();refreshState();
 if(cfg.tok&&cfg.owner){$('tok').value=cfg.tok;$('repo').value=cfg.repo;$('branch').value=cfg.branch;enter();connect(true)}
 else if(cfg.tok){$('tok').value=cfg.tok;connect(false)}
 else openSet();
+if(wantNew&&cfg.owner)setTimeout(()=>newNote(''),300);
 }
 </script>
 </body>
