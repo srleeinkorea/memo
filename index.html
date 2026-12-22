@@ -548,7 +548,7 @@ function md(L,off){
   const out=[];let i=0;
   while(i<L.length){
     const l=L[i];let m;
-    if(m=l.match(/^!\[([^\]\r\n]{1,180})\]\((data:image\/(?:svg\+xml|png|jpeg|webp);base64,[A-Za-z0-9+/]{4,200000}={0,2})\)$/)){
+    if(m=l.trim().match(/^!\[([^\]\r\n]{1,180})\]\((data:image\/(?:svg\+xml|png|jpeg|webp);base64,[A-Za-z0-9+/]{4,200000}={0,2})\)$/)){
       out.push('<figure class="note-figure"><img src="'+m[2]+'" alt="'+esc(m[1])+'" decoding="async"></figure>');i++;continue
     }
     if(/^```/.test(l)){const buf=[];i++;while(i<L.length&&!/^```/.test(L[i]))buf.push(esc(L[i++]));i++;out.push('<pre><code>'+buf.join('\n')+'</code></pre>');continue}
@@ -1405,7 +1405,17 @@ addEventListener('offline',()=>{online=false;refreshState();renderList()});
 setInterval(()=>{if(online&&cfg.owner&&pending())sync()},60000);
 
 /* 오프라인 실행: 서비스 워커 */
-if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&isSecureContext){
+  /* 새 버전이 배포되면 열려 있던 창도 자동 갱신 (편집 중·저장 중·대화 상자 표시 중에는 미룸) */
+  const had=!!navigator.serviceWorker.controller;let fresh=false,reg=null,last=Date.now();
+  const apply=()=>{if(fresh&&!editing&&!busy&&!syncing&&!dirty()&&!pending()&&!document.querySelector('dialog[open]')){fresh=false;location.reload()}};
+  const check=()=>{if(reg&&online&&Date.now()-last>60000){last=Date.now();reg.update().catch(()=>{})}};
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){fresh=true;apply()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{reg=r}).catch(()=>{});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){check();apply()}});
+  addEventListener('focus',check);
+  setInterval(()=>{check();apply()},300000);
+}
 
 /* 팝업 메뉴 */
 let menuEl=null;
