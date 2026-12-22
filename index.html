@@ -76,8 +76,9 @@ button.tx:hover:not(:disabled){color:var(--acc)}
 .node[aria-current=true],.node[aria-current=true]:hover{background:var(--sel)}
 .node.drop{box-shadow:inset 0 0 0 2px var(--accFill);background:var(--hover)}
 .node.dragging{opacity:.45}
-.node.before::after,.node.after::after{content:"";position:absolute;left:var(--dl,8px);right:4px;height:0;border-top:2px solid var(--accFill);border-radius:2px;pointer-events:none;z-index:2}
-.node.before::after{top:-2px}.node.after::after{bottom:-2px}
+#tree{position:relative}
+.dline{position:absolute;right:8px;height:0;border-top:2px solid var(--accFill);pointer-events:none;z-index:3}
+.dline::before{content:"";position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--accFill)}
 .node>svg{width:16px;height:16px;flex:none;color:var(--mute)}
 .node.root{font-weight:600;margin-bottom:2px}
 .node.root>svg{color:var(--acc);width:17px;height:17px}
@@ -687,32 +688,52 @@ const TW='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-widt
 const MORE='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg>';
 const PLUS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const isOpen=id=>LS.get('fold:'+id,'')==='1';
-/* 끌어 놓기: 문서의 위쪽=앞, 아래쪽=뒤, 가운데=하위 문서로. order가 없으면 하위로만 */
-let dragId=null,dragFd=null;
-function dropTarget(el,target,order){
-  const clear=()=>el.classList.remove('drop','before','after');
-  const zone=e=>{
-    if(dragFd!=null){
-      if(el.dataset.folder==null||dragFd===target)return '';
-      const b=el.getBoundingClientRect();return target===''||e.clientY>b.top+b.height/2?'after':'before';
-    }
-    if(dragId==null||dragId===target||under(dragId,target))return '';
-    if(!order)return 'drop';
-    const b=el.getBoundingClientRect(),y=(e.clientY-b.top)/b.height;
-    return y<.3?'before':y>.7?'after':'drop';
-  };
-  el.addEventListener('dragover',e=>{const z=zone(e);clear();if(!z)return;e.preventDefault();e.dataTransfer.dropEffect='move';el.classList.add(z)});
-  el.addEventListener('dragleave',clear);
-  el.addEventListener('drop',e=>{
-    const z=zone(e);clear();if(!z)return;e.preventDefault();
-    if(dragFd!=null)return placeFolder(dragFd,target,z==='after');
-    const id=dragId;
-    if(z==='drop')return moveDoc(id,target);
-    /* 펼쳐진 문서의 아래쪽은 첫 번째 하위 문서 자리 */
-    if(z==='after'&&order.open)return placeDoc(id,target,{ref:childrenOf(target).find(x=>x!==id)||null,after:false});
-    placeDoc(id,parentId(target),{ref:target,after:z==='after'});
-  });
+/* 끌어 놓기: 항목 사이에 선을 보여 주고 그 자리로 순서만 이동. 하위 문서로 넣기는 ⋯ 메뉴에서만 */
+let dragId=null,dragFd=null,dragPin=false,renderLater=false;
+const dline=document.createElement('div');dline.className='dline';
+function dragClear(){dline.remove();document.querySelectorAll('#tree .node.drop').forEach(x=>x.classList.remove('drop'))}
+function dragEnd(){dragClear();dragId=dragFd=null;dragPin=false;if(renderLater){renderLater=false;renderList()}}
+/* 포인터 위치 → {run:실행, line:[행, 위/아래, 들여쓰기]} 또는 {run, into:폴더 행} */
+function dropAt(e){
+  const rows=[...$('tree').querySelectorAll('.node')];if(!rows.length)return null;
+  const mid=x=>{const b=x.getBoundingClientRect();return b.top+b.height/2};
+  let i=rows.findIndex(x=>e.clientY<=x.getBoundingClientRect().bottom);if(i<0)i=rows.length-1;
+  let el=rows[i],after=e.clientY>mid(el);
+  const sec=el.dataset.sec||'',isF=el.dataset.folder!=null;
+  if(dragFd!=null){
+    if(sec)return null;
+    if(!isF){while(i>=0&&rows[i].dataset.folder==null)i--;if(i<0)return null;el=rows[i];after=true}
+    const f=dragFd,t=el.dataset.folder;if(t==='')after=true;
+    if(t===f)return null;
+    let last=i;if(after)while(rows[last+1]&&rows[last+1].dataset.folder==null)last++;
+    return {line:[rows[last],after,8],run:()=>placeFolder(f,t,after)};
+  }
+  if(dragId==null)return null;
+  const id=dragId;
+  if(sec==='pin'){
+    const t=el.dataset.id;if(t===id)return null;
+    return {line:[el,after,24],run:()=>{const L=pins().filter(x=>x!==id);L.splice(L.indexOf(t)+(after?1:0),0,id);setPins(L);renderList();status('고정됨 순서 변경됨')}};
+  }
+  if(sec||dragPin)return null;
+  if(isF){const f=el.dataset.folder;return {into:el,run:()=>placeDoc(id,f,{ref:childrenOf(f).find(x=>x!==id)||null,after:false})}}
+  const t=el.dataset.id;if(t===id||under(id,t))return null;
+  /* 펼쳐진 문서의 아래쪽 = 하위 목록이 끝난 다음 자리 (같은 단계) */
+  let last=i;if(after)while(rows[last+1]?.dataset.id&&!rows[last+1].dataset.sec&&under(t,rows[last+1].dataset.id))last++;
+  return {line:[rows[last],after,parseInt(el.style.paddingLeft)],run:()=>placeDoc(id,parentId(t),{ref:t,after})};
 }
+$('tree').addEventListener('dragover',e=>{
+  if(dragId==null&&dragFd==null)return;
+  const d=dropAt(e);dragClear();if(!d)return;
+  e.preventDefault();e.dataTransfer.dropEffect='move';
+  if(d.into)d.into.classList.add('drop');
+  else{const [el,after,x]=d.line;dline.style.left=x+4+'px';dline.style.top=el.offsetTop+(after?el.offsetHeight:-1)+'px';$('tree').append(dline)}
+});
+$('tree').addEventListener('dragleave',e=>{if(!$('tree').contains(e.relatedTarget))dragClear()});
+$('tree').addEventListener('drop',e=>{
+  if(dragId==null&&dragFd==null)return;
+  const d=dropAt(e);e.preventDefault();if(!d)return dragEnd();
+  dragEnd();d.run();
+});
 function folderNode(fd,ids){
   const open=fd===''||LS.get('ffold:'+fd,'')!=='0';
   const b=document.createElement('div');b.className='node root';b.tabIndex=0;b.setAttribute('role','treeitem');b.dataset.folder=fd;
@@ -732,12 +753,12 @@ function folderNode(fd,ids){
   b.addEventListener('click',()=>{if(fd===''){goRoot();return}LS.set('ffold:'+fd,open?'0':'1');renderList()});
   b.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();b.click()}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const all=[...document.querySelectorAll('#tree .node')],i=all.indexOf(b);all[i+(e.key==='ArrowDown'?1:-1)]?.focus()}});
   if(fd!==''){b.draggable=true;
-    b.addEventListener('dragstart',e=>{dragFd=fd;dragId=null;e.dataTransfer.setData('text/plain',fd);e.dataTransfer.effectAllowed='move';b.classList.add('dragging')});
-    b.addEventListener('dragend',()=>{dragFd=null;b.classList.remove('dragging')})}
-  dropTarget(b,fd);
+    b.addEventListener('dragstart',e=>{dragFd=fd;dragId=null;dragPin=false;e.dataTransfer.setData('text/plain',fd);e.dataTransfer.effectAllowed='move';b.classList.add('dragging')});
+    b.addEventListener('dragend',()=>{b.classList.remove('dragging');dragEnd()})}
   return [b,open];
 }
 function renderList(){
+  if(dragId!=null||dragFd!=null){renderLater=true;return}/* 끄는 중에는 목록을 다시 그리지 않음 */
   const tree=$('tree');tree.textContent='';
   const ids=allIds(),q=$('q').value.trim().toLowerCase(),F=folderList();
   if(q){
@@ -754,7 +775,7 @@ function renderList(){
     const h=document.createElement('button');h.className='sec';h.innerHTML=TW;h.classList.toggle('open',open);
     const t=document.createElement('span');t.textContent=label;const c=document.createElement('small');c.textContent=list.length;h.append(t,c);
     h.addEventListener('click',()=>{LS.set('sec:'+key,open?'0':'1');renderList()});tree.append(h);
-    if(open)for(const id of list)tree.append(nodeEl(id,1,ids,true,true));
+    if(open)for(const id of list){const el=nodeEl(id,1,ids,true,true);el.dataset.sec=key;tree.append(el)}
   };
   sec('고정됨','pin',pins().filter(id=>ids.has(id)));
   sec('최근 수정','recent',[...ids].map(id=>[id,docOf(id)?.mt||0]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>x[0]));
@@ -799,10 +820,9 @@ function nodeEl(id,depth,ids,flat,short){
     else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const all=[...document.querySelectorAll('#tree .node')],i=all.indexOf(b);all[i+(e.key==='ArrowDown'?1:-1)]?.focus()}
   });
   b.draggable=true;b.dataset.id=id;
-  b.addEventListener('dragstart',e=>{dragId=id;dragFd=null;e.dataTransfer.setData('text/x-doc',id);e.dataTransfer.effectAllowed='move';b.classList.add('dragging')});
-  b.addEventListener('dragend',()=>{dragId=null;b.classList.remove('dragging')});
-  b.style.setProperty('--dl',(8+depth*16)+'px');
-  dropTarget(b,id,flat?null:{open:open&&kids.length>0});
+  b.addEventListener('dragstart',e=>{dragId=id;dragFd=null;dragPin=b.dataset.sec==='pin';e.dataTransfer.setData('text/x-doc',id);e.dataTransfer.effectAllowed='move';b.classList.add('dragging')});
+  b.addEventListener('dragend',()=>{b.classList.remove('dragging');dragEnd()});
+  if(flat&&!short)b.dataset.sec='search';
   return b;
 }
 function focusNode(id){document.querySelector(`#tree .node[data-id="${CSS.escape(id)}"]`)?.focus()}
@@ -1088,7 +1108,7 @@ function docMenu(id,anchor,ev){
     {text:'하위 문서 추가',act:()=>{LS.set('fold:'+id,'1');newNote(id)}},
     {text:'위로 이동',disabled:childrenOf(parentId(id))[0]===id,act:()=>shiftDoc(id,-1)},
     {text:'아래로 이동',disabled:childrenOf(parentId(id)).at(-1)===id,act:()=>shiftDoc(id,1)},
-    {text:'다른 문서로 이동…',act:()=>moveMenu(id,anchor)},
+    {text:'하위 문서로 넣기·폴더 이동…',act:()=>moveMenu(id,anchor)},
     '-',
     {text:'삭제…',danger:true,act:()=>delDoc(id)}
   ],anchor,ev);
