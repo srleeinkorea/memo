@@ -157,7 +157,18 @@ button.tx:hover:not(:disabled){color:var(--acc)}
 #date{text-align:center;font-size:12px;color:var(--mute);margin:2px 0 18px}
 #view,#body{font:var(--fs,16px)/1.65 var(--sys);color:var(--ink)}
 #view{overflow-wrap:anywhere;cursor:text;outline:none;min-height:40vh}
-#body{flex:1;width:100%;border:0;background:transparent;resize:none;padding:0;min-height:60vh;outline:none}
+#body{flex:1;display:flex;flex-direction:column;min-height:60vh}
+#body[hidden]{display:none}
+#body textarea{display:block;flex:1;width:100%;border:0;background:transparent;resize:none;padding:0;margin:0;outline:none;font:inherit;color:inherit}
+/* 이미지가 있는 문서: 글 칸은 내용 높이만큼, 사이에 그림 */
+#body.multi textarea{flex:none;field-sizing:content;min-height:1.65em;overflow:hidden}
+#body.multi textarea:last-child{flex:1 0 auto;min-height:6em}
+#body .note-figure{position:relative;flex:none;width:100%;max-width:800px;border-radius:12px;outline:none;cursor:default}
+#body .note-figure:focus{box-shadow:0 0 0 3px var(--accFill)}
+#body .note-figure button{position:absolute;top:8px;right:8px;min-height:30px;padding:0 10px;font-size:12.5px;border-radius:8px;background:rgba(0,0,0,.62);color:#fff;opacity:0;pointer-events:none}
+#body .note-figure:hover button,#body .note-figure:focus-within button{opacity:1;pointer-events:auto}
+#body.all textarea,#body.all .note-figure{background:Highlight;color:HighlightText}
+#body.all .note-figure img{opacity:.6}
 #edTitle{width:100%;border:0;background:transparent;padding:0;margin:0 0 14px;outline:none;color:var(--ink);font:700 calc(var(--fs,16px)*1.75)/1.25 var(--sys);letter-spacing:-.01em}
 #edTitle::placeholder{color:var(--mute);font-weight:700}
 #view .ttl{font-size:calc(var(--fs,16px)*1.75);line-height:1.25;font-weight:700;margin:0 0 14px;letter-spacing:-.01em}
@@ -260,7 +271,7 @@ button.rf:hover:not(:disabled){color:var(--acc)}
         <div id="date"></div>
         <div id="view" tabindex="0" aria-label="문서 본문 (클릭하여 편집)"></div>
         <input id="edTitle" placeholder="제목" aria-label="제목" autocomplete="off" hidden>
-        <textarea id="body" placeholder="내용 입력 — 표는 엑셀·웹에서 복사해 붙여 넣으면 자동 변환" aria-label="문서 본문" hidden></textarea>
+        <div id="body" hidden></div>
         <section id="kids" hidden>
           <div class="kh"><span id="kidHead">하위 문서</span><button id="kidAdd">+ 하위 문서 추가</button></div>
           <div id="kidList"></div>
@@ -542,13 +553,14 @@ function inl(t){
   return t.replace(/\u0000(\d+)\u0000/g,(_,i)=>'<code>'+codes[i]+'</code>');
 }
 const LIST=/^\s*([-*+]|\d+[.)])\s+/;
+const IMG=/^!\[([^\]\r\n]{1,180})\]\((data:image\/(?:svg\+xml|png|jpeg|webp);base64,[A-Za-z0-9+/]{4,200000}={0,2})\)$/;
 let MD_EDIT=true;/* 보기 화면에서 표 칸 직접 편집 허용 */
 const indentOf=x=>x.match(/^[ \t]*/)[0].replace(/\t/g,'    ').length;
 function md(L,off){
   const out=[];let i=0;
   while(i<L.length){
     const l=L[i];let m;
-    if(m=l.trim().match(/^!\[([^\]\r\n]{1,180})\]\((data:image\/(?:svg\+xml|png|jpeg|webp);base64,[A-Za-z0-9+/]{4,200000}={0,2})\)$/)){
+    if(m=l.trim().match(IMG)){
       out.push('<figure class="note-figure"><img src="'+m[2]+'" alt="'+esc(m[1])+'" decoding="async"></figure>');i++;continue
     }
     if(/^```/.test(l)){const buf=[];i++;while(i<L.length&&!/^```/.test(L[i]))buf.push(esc(L[i++]));i++;out.push('<pre><code>'+buf.join('\n')+'</code></pre>');continue}
@@ -597,11 +609,149 @@ function netBadge(){
   b.textContent=p?`대기 ${p}건`:'동기화됨';b.className=p?'pend':'ok';
 }
 function status(t,c=''){const s=$('status');s.textContent=t;s.className=c}
+/* 본문 편집기: 이미지 줄(![설명](data:…))은 그림으로, 나머지는 글 칸(textarea)으로 나눠 표시.
+   항상 글 칸 → 그림 → 글 칸 순서. value = 원문 그대로 (그림은 원래 줄을 _raw에 보관).
+   _none = 원문에 줄이 없는 자리(그림 사이·끝)의 빈 글 칸 → 입력 전에는 원문에 넣지 않음 */
+const BD=(()=>{
+  const box=$('body');let act=null,swapping=false;
+  /* 칸을 바꿔 끼우는 동안에는 자동 저장 금지 (중간 상태가 저장되지 않게) */
+  const quiet=f=>{swapping=true;try{f()}finally{swapping=false}};
+  const isT=x=>x.tagName==='TEXTAREA',parts=()=>[...box.children];
+  const live=x=>isT(x)?!(x._none&&!x.value):true,raw=x=>isT(x)?x.value:x._raw;
+  const split=v=>{
+    const out=[];let buf=[],fence=false;
+    for(const l of v.split('\n')){
+      if(/^```/.test(l))fence=!fence;
+      if(!fence&&l.includes('data:image/')&&IMG.test(l.trim())){out.push(buf.length?buf.join('\n'):null,{raw:l});buf=[]}
+      else buf.push(l);
+    }
+    out.push(buf.length?buf.join('\n'):null);return out;
+  };
+  const mkT=v=>{const t=document.createElement('textarea');t.rows=1;t.setAttribute('aria-label','문서 본문');t._none=v===null;t.value=v??'';return t};
+  const mkF=l=>{
+    const m=l.trim().match(IMG),f=document.createElement('figure'),i=document.createElement('img'),b=document.createElement('button');
+    f.className='note-figure';f.tabIndex=0;f._raw=l;f.setAttribute('aria-label','이미지: '+m[1]);
+    i.src=m[2];i.alt=m[1];i.decoding='async';i.draggable=false;b.type='button';b.textContent='이미지 삭제';b.tabIndex=-1;
+    f.append(i,b);return f;
+  };
+  const mode=()=>{
+    const multi=box.children.length>1;box.classList.toggle('multi',multi);
+    const t=box.firstChild;t.placeholder=multi?'':'내용 입력 — 표는 엑셀·웹에서 복사해 붙여 넣으면 자동 변환';
+    if(!multi)t.style.height='';
+  };
+  const build=v=>{
+    v=v.replace(/\r\n?/g,'\n');box.classList.remove('all');
+    quiet(()=>box.replaceChildren(...split(v).map(x=>x&&x.raw!==undefined?mkF(x.raw):mkT(x))));
+    act=box.lastChild;mode();
+  };
+  const native=CSS.supports('field-sizing','content');
+  build('');
+  const api={
+    box,
+    get act(){return act},
+    get swapping(){return swapping},
+    get first(){return box.firstChild},
+    get figs(){return parts().filter(x=>!isT(x))},
+    get value(){return parts().filter(live).map(raw).join('\n')},
+    set value(v){build(v)},
+    focus(){act.focus()},
+    /* 전체 원문 기준 위치 → 해당 글 칸의 커서 */
+    setSelectionRange(p){
+      let base=0;
+      for(const x of parts()){
+        if(isT(x)&&(p<=base+x.value.length||x===box.lastChild)){act=x;const o=Math.max(0,p-base);x.setSelectionRange(o,o);x.focus();return}
+        if(live(x))base+=raw(x).length+1;
+      }
+    },
+    /* 글 칸에서만 찾기 (그림 데이터 안의 글자는 제외) */
+    find(txt){for(const t of parts())if(isT(t)){const i=t.value.indexOf(txt);if(i>=0)return[t,i]}return null},
+    /* field-sizing 미지원 브라우저: 높이를 직접 맞춤 */
+    fit(){
+      if(native||box.hidden||box.children.length<2)return;
+      const p=$('pane'),top=p.scrollTop;
+      for(const t of parts())if(isT(t)){t.style.height='0';t.style.height=t.scrollHeight+'px'}
+      p.scrollTop=top;
+    },
+    changed(){box.dispatchEvent(new Event('input'))},
+    remove(f){
+      const id=cur,line=f._raw,a=f.previousSibling,b=f.nextSibling;
+      const la=live(a),lb=live(b),pos=la?a.value.length:0;
+      const pre=parts().slice(0,parts().indexOf(f)).filter(live).map(raw),lineNo=pre.length?pre.join('\n').split('\n').length:0;
+      a.value=[a,b].filter(live).map(raw).join('\n');a._none=!la&&!lb;
+      quiet(()=>{f.remove();b.remove()});act=a;mode();a.focus();a.setSelectionRange(pos,pos);api.changed();
+      toast('이미지를 삭제했습니다.','되돌리기',()=>{
+        if(!editing||!cur||cur.path!==id.path)return;
+        const L=api.value===''?[]:api.value.split('\n');L.splice(Math.min(lineNo,L.length),0,line);
+        const top=$('pane').scrollTop;build(L.join('\n'));api.changed();$('pane').scrollTop=top;
+      });
+    }
+  };
+  box.addEventListener('focusin',e=>{if(isT(e.target))act=e.target});
+  box.addEventListener('input',e=>{
+    const t=e.target;if(!isT(t))return;
+    if(t.value)t._none=false;
+    /* 이미지 줄을 붙여 넣은 경우 바로 그림으로 */
+    if(t.value.includes('data:image/')&&!e.isComposing){
+      const v=api.value;
+      if(split(v).length>box.children.length){
+        const before=parts().slice(0,parts().indexOf(t)).filter(live).map(raw).join('\n'),p=(before?before.length+1:0)+t.selectionStart;
+        build(v);api.setSelectionRange(p);
+      }
+    }
+  });
+  box.addEventListener('click',e=>{
+    const f=e.target.closest('.note-figure');if(!f)return;
+    if(e.target.closest('button'))api.remove(f);else f.focus({preventScroll:true});
+  });
+  /* 전체 선택: 글과 그림을 함께 */
+  const unAll=()=>box.classList.remove('all');
+  const isAll=()=>box.classList.contains('all');
+  const keepOnly=()=>{unAll();quiet(()=>{for(const x of parts())if(x!==act)x.remove()});mode();act.select()};
+  box.addEventListener('pointerdown',unAll);box.addEventListener('focusout',unAll);
+  box.addEventListener('copy',e=>{if(isAll()){e.preventDefault();e.clipboardData.setData('text/plain',api.value)}});
+  box.addEventListener('cut',e=>{if(isAll()){e.preventDefault();e.clipboardData.setData('text/plain',api.value);build('');act.focus();api.changed()}});
+  box.addEventListener('paste',()=>{if(isAll())keepOnly()});
+  const go=(x,end)=>{x.focus();if(isT(x)){const p=end?x.value.length:0;x.setSelectionRange(p,p)}};
+  box.addEventListener('keydown',e=>{
+    if(!box.classList.contains('multi'))return;
+    const t=e.target,mod=e.ctrlKey||e.metaKey,k=e.key;
+    if(mod&&k.toLowerCase()==='a'){e.preventDefault();if(!isT(t))act.focus();act.select();box.classList.add('all');return}
+    if(isAll()){
+      if(k==='Control'||k==='Meta'||k==='Shift'||k==='Alt'||mod)return;
+      if(k==='Backspace'||k==='Delete'){e.preventDefault();e.stopImmediatePropagation();build('');act.focus();api.changed();return}
+      if(k.length===1||k==='Enter'||k==='Process'||e.isComposing||e.keyCode===229)keepOnly();
+      else unAll();
+      return;
+    }
+    if(e.isComposing||mod||e.altKey||e.shiftKey)return;
+    if(!isT(t)){
+      if(!t.classList.contains('note-figure'))return;
+      if(k==='Backspace'||k==='Delete'){e.preventDefault();api.remove(t)}
+      else if(k==='ArrowUp'||k==='ArrowLeft'){e.preventDefault();go(t.previousSibling,true)}
+      else if(k==='ArrowDown'||k==='ArrowRight'){e.preventDefault();go(t.nextSibling)}
+      else if(k==='Enter'){e.preventDefault();const n=t.nextSibling;if(live(n))n.value='\n'+n.value;else n._none=false;go(n);api.changed()}
+      return;
+    }
+    const s=t.selectionStart,en=t.selectionEnd,pv=t.previousSibling,nx=t.nextSibling;if(s!==en)return;
+    if(k==='Backspace'&&s===0&&pv){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(!t.value&&!t._none){t._none=true;api.changed()}
+      go(pv);
+    }else if(k==='Delete'&&s===t.value.length&&nx){e.preventDefault();go(nx)}
+    else if(/^Arrow/.test(k)){
+      /* 커서가 더 움직이지 않으면 옆 그림으로 */
+      const to=k==='ArrowUp'||k==='ArrowLeft'?pv:nx;
+      if(to)setTimeout(()=>{if(document.activeElement===t&&t.selectionStart===s&&t.selectionEnd===s)go(to)});
+    }
+  });
+  addEventListener('resize',()=>api.fit());
+  return api;
+})();
 /* 편집 화면: 첫 줄은 큰 제목 입력칸(#edTitle), 나머지는 본문(#body). TX.v = 합친 전체 텍스트 */
 let txNl=false;
 const TX={
-  get v(){const t=$('edTitle').value,b=$('body').value;return (b!==''||txNl)?t+'\n'+b:t},
-  set v(x){x=x??'';const i=x.indexOf('\n');txNl=i>=0;$('edTitle').value=i<0?x:x.slice(0,i);$('body').value=i<0?'':x.slice(i+1)}
+  get v(){const t=$('edTitle').value,b=BD.value;return (b!==''||txNl)?t+'\n'+b:t},
+  set v(x){x=x??'';const i=x.indexOf('\n');txNl=i>=0;$('edTitle').value=i<0?x:x.slice(0,i);BD.value=i<0?'':x.slice(i+1)}
 };
 function dirty(){return cur!==null&&TX.v!==saved.body}
 function titleOf(b){
@@ -619,6 +769,7 @@ function refreshState(){
   $('wBtn').textContent=cfg.owner?'새 문서':'연결 설정';
   $('body').hidden=$('edTitle').hidden=!ed;$('view').hidden=ed;$('kids').hidden=ed||!on;
   if(on&&!ed)renderView();
+  if(ed)BD.fit();
   $('editBtn').hidden=!on||ed;
   $('saveBtn').hidden=$('cancelBtn').hidden=$('chkBtn').hidden=!ed;
   $('rfBtn').hidden=!on;
@@ -1197,8 +1348,8 @@ $('edTitle').addEventListener('keydown',e=>{
   const t=e.target;
   if((e.key==='Enter'&&!e.isComposing&&!e.shiftKey)||(e.key==='ArrowDown'&&t.selectionStart===t.value.length)){
     e.preventDefault();
-    if(e.key==='Enter'){const rest=t.value.slice(t.selectionEnd);t.value=t.value.slice(0,t.selectionStart);const b=$('body');b.value=b.value?rest+'\n'+b.value:rest;txNl=true;b.focus();b.setSelectionRange(0,0);onEdit()}
-    else{const b=$('body');b.focus();b.setSelectionRange(0,0)}
+    if(e.key==='Enter'){const rest=t.value.slice(t.selectionEnd);t.value=t.value.slice(0,t.selectionStart);const b=BD;b.value=b.value?rest+'\n'+b.value:rest;txNl=true;b.setSelectionRange(0);onEdit()}
+    else{BD.setSelectionRange(0)}
   }
 });
 /* 제목 칸에 여러 줄 붙여넣기: 첫 줄은 제목, 나머지는 본문 앞으로 */
@@ -1206,12 +1357,12 @@ $('edTitle').addEventListener('paste',e=>{
   const txt=e.clipboardData?.getData('text/plain')||'';if(!txt.includes('\n'))return;
   e.preventDefault();const t=e.target,i=txt.indexOf('\n'),first=txt.slice(0,i).replace(/\r$/,''),rest=txt.slice(i+1);
   const after=t.value.slice(t.selectionEnd);t.value=t.value.slice(0,t.selectionStart)+first;
-  const b=$('body');b.value=rest+after+(b.value?'\n'+b.value:'');txNl=true;onEdit();b.focus();b.setSelectionRange(rest.length,rest.length);
+  const b=BD;b.value=rest+after+(b.value?'\n'+b.value:'');txNl=true;onEdit();b.setSelectionRange(rest.length);
 });
 /* 본문 맨 앞에서 Backspace·↑ → 제목 칸으로 */
 $('body').addEventListener('keydown',e=>{
-  const bt=e.target;
-  if((e.key==='Backspace'||e.key==='ArrowUp')&&bt.selectionStart===0&&bt.selectionEnd===0){
+  const bt=e.target;if(bt.tagName!=='TEXTAREA')return;
+  if((e.key==='Backspace'||e.key==='ArrowUp')&&bt===BD.first&&bt.selectionStart===0&&bt.selectionEnd===0){
     if(e.key==='ArrowUp'&&bt.value.indexOf('\n')>=0&&false)return;
     e.preventDefault();const t=$('edTitle');t.focus();t.setSelectionRange(t.value.length,t.value.length);return;
   }
@@ -1233,7 +1384,7 @@ $('body').addEventListener('keydown',e=>{
       if(multi)t.setSelectionRange(ls,ls+out.length);
       else{const p=Math.max(ls,s+d0);t.setSelectionRange(p,Math.max(p,en+d0))}
     }
-    t.dispatchEvent(new Event('input'));
+    t.dispatchEvent(new Event('input',{bubbles:true}));
     return;
   }
   /* 체크리스트·목록 줄에서 Enter → 다음 항목 자동 생성 */
@@ -1243,7 +1394,7 @@ $('body').addEventListener('keydown',e=>{
       e.preventDefault();
       if(line.trim()===m[0].trim()){t.setRangeText('',ls,s,'end')}
       else{const nx=m[3]?`${m[1]}${+m[3]+1}${m[4]} `:m[1]+m[2].replace(/\[[xX]\]/,'[ ]');t.setRangeText('\n'+nx,s,t.selectionEnd,'end')}
-      t.dispatchEvent(new Event('input'));
+      t.dispatchEvent(new Event('input',{bubbles:true}));
     }
   }
 });
@@ -1269,24 +1420,24 @@ function tableFromTSV(txt){
   return rowsToMd(L.map(l=>l.split('\t')));
 }
 $('body').addEventListener('paste',e=>{
-  const cd=e.clipboardData;if(!cd)return;
+  const cd=e.clipboardData;if(!cd||e.target.tagName!=='TEXTAREA')return;
   const md=tableFromHTML(cd.getData('text/html')||'')||tableFromTSV(cd.getData('text/plain')||'');
   if(!md)return;
   e.preventDefault();
   const t=e.target,s=t.selectionStart,before=t.value.slice(0,s),after=t.value.slice(t.selectionEnd);
   const pre=before&&!before.endsWith('\n\n')?(before.endsWith('\n')?'\n':'\n\n'):'',post=after&&!after.startsWith('\n')?'\n\n':'\n';
   t.setRangeText(pre+md+post,s,t.selectionEnd,'end');
-  t.dispatchEvent(new Event('input'));
+  t.dispatchEvent(new Event('input',{bubbles:true}));
   status('표로 붙여넣음','dirty');
 });
 /* 포커스 아웃 자동 저장: 편집 상태는 유지 */
 const autoSave=e=>{
-  if(!editing||!dirty())return;
+  if(!editing||BD.swapping||!dirty())return;
   const to=e.relatedTarget;
   if(to&&to.closest('#cancelBtn,#chkBtn,#rfBtn,#saveBtn,dialog,#body,#edTitle'))return;
   save({stay:true});
 };
-$('body').addEventListener('blur',autoSave);
+$('body').addEventListener('focusout',autoSave);
 $('edTitle').addEventListener('blur',autoSave);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&editing&&dirty())save({stay:true})});
 function startEdit(noFocus){
@@ -1295,7 +1446,7 @@ function startEdit(noFocus){
   const top=$('pane').scrollTop;
   editing=true;refreshState();
   if(noFocus===true)return;
-  const b=$('body');b.focus();b.setSelectionRange(b.value.length,b.value.length);$('pane').scrollTop=top;
+  BD.setSelectionRange(BD.value.length);$('pane').scrollTop=top;
 }
 async function cancelEdit(){
   if(!editing)return;
@@ -1307,10 +1458,10 @@ async function cancelEdit(){
   renderList();refreshState();
 }
 $('chkBtn').addEventListener('click',()=>{
-  const t=$('body'),s=t.selectionStart,ls=t.value.lastIndexOf('\n',s-1)+1,line=t.value.slice(ls).split('\n')[0];
+  const t=BD.act,s=t.selectionStart,ls=t.value.lastIndexOf('\n',s-1)+1,line=t.value.slice(ls).split('\n')[0];
   if(/^\s*[-*+]\s+\[[ xX]\]\s*/.test(line))t.setRangeText(line.replace(/^(\s*)[-*+]\s+\[[ xX]\]\s*/,'$1'),ls,ls+line.length,'end');
   else t.setRangeText('- [ ] '+line.replace(/^\s*[-*+]\s+/,''),ls,ls+line.length,'end');
-  t.focus();t.dispatchEvent(new Event('input'));
+  t.focus();t.dispatchEvent(new Event('input',{bubbles:true}));
 });
 addEventListener('keydown',e=>{
   const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
@@ -1357,6 +1508,12 @@ $('view').addEventListener('keydown',e=>{
   else if(e.key==='Tab'){e.preventDefault();const all=[...c.closest('table').querySelectorAll('th,td')],i=all.indexOf(c);const nx=all[i+(e.shiftKey?-1:1)];if(nx){nx.focus();const r=document.createRange();r.selectNodeContents(nx);const s=getSelection();s.removeAllRanges();s.addRange(r)}}
   else if(e.key==='Escape'){e.preventDefault();renderView()}
 });
+/* 글 칸 안에서 커서 줄의 세로 위치 (줄바꿈 반영) */
+function caretY(t,at){
+  const d=document.createElement('div'),m=document.createElement('span');
+  d.style.cssText='position:absolute;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;width:'+t.clientWidth+'px';d.style.font=getComputedStyle(t).font;
+  d.append(t.value.slice(0,at),m);m.textContent='\u200b';document.body.append(d);const y=m.offsetTop+m.offsetHeight/2;d.remove();return y;
+}
 $('view').addEventListener('click',e=>{
   if(e.target.closest('a,input,label,button,th,td')||String(getSelection()))return;
   let node=null,off=0;
@@ -1364,12 +1521,20 @@ $('view').addEventListener('click',e=>{
   if(r){node=r.startContainer;off=r.startOffset}
   else{const p=document.caretPositionFromPoint?.(e.clientX,e.clientY);if(p){node=p.offsetNode;off=p.offset}}
   const inTitle=!!e.target.closest('.ttl');
+  const fig=e.target.closest('.note-figure'),fi=fig?[...$('view').querySelectorAll('.note-figure')].indexOf(fig):-1,fy=fig?.getBoundingClientRect().top;
   startEdit(true);
   if(inTitle){const t=$('edTitle');t.focus();const o=Math.min(off,t.value.length);t.setSelectionRange(o,o);return}
-  const b=$('body'),txt=node&&node.nodeType===3?node.textContent:'';
-  let at=b.value.length;
-  if(txt.trim()){const i=b.value.indexOf(txt);if(i>=0)at=i+off;else{const j=b.value.indexOf(txt.trim());if(j>=0)at=j+Math.max(0,off-(txt.length-txt.trimStart().length))}}
-  b.focus();b.setSelectionRange(at,at);
+  /* 그림 클릭: 같은 자리에 그림을 둔 채 선택 */
+  if(BD.figs[fi]){const f=BD.figs[fi];f.focus({preventScroll:true});$('pane').scrollTop+=f.getBoundingClientRect().top-fy;return}
+  const txt=node&&node.nodeType===3?node.textContent:'';
+  let b=BD.act,at=b.value.length;
+  if(txt.trim()){
+    let h=BD.find(txt);
+    if(h){b=h[0];at=h[1]+off}
+    else if(h=BD.find(txt.trim())){b=h[0];at=h[1]+Math.max(0,off-(txt.length-txt.trimStart().length))}
+  }
+  b.focus({preventScroll:true});b.setSelectionRange(at,at);
+  if(BD.figs.length){$('pane').scrollTop+=b.getBoundingClientRect().top+caretY(b,at)-e.clientY;return}
   const ln=b.value.slice(0,at).split('\n').length;b.scrollTop=0;
   const lh=parseFloat(getComputedStyle(b).lineHeight)||26;$('pane').scrollTop=Math.max(0,b.offsetTop+(ln-4)*lh);
 });
@@ -1556,7 +1721,7 @@ async function refine(){
 }
 function openRefine(){
   if(!cur)return;
-  const t=$('body');
+  const t=BD.act;
   rf.sel=null;
   if(editing&&t.selectionEnd>t.selectionStart)rf.sel=[t.selectionStart,t.selectionEnd];
   rf.src=rf.sel?t.value.slice(...rf.sel):TX.v;
@@ -1578,11 +1743,11 @@ $('rfDlg').addEventListener('cancel',()=>{rf.ctl?.abort();rf.busy=false});
 $('rfCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('rfOut').innerText);$('rfMsg').textContent='복사됨'}catch{$('rfMsg').textContent='복사 실패 — 직접 선택해 복사'}});
 $('rfApply').addEventListener('click',()=>{
   const out=$('rfOut').innerText.replace(/\n$/,'');
-  const t=$('body');
+  let t=BD.act;
   if(!editing){editing=true}
-  if(rf.sel)t.setRangeText(out,rf.sel[0],rf.sel[1],'select');else TX.v=out;
+  if(rf.sel)t.setRangeText(out,rf.sel[0],rf.sel[1],'select');else{TX.v=out;t=BD.act}
   $('rfDlg').close();refreshState();t.focus();
-  t.dispatchEvent(new Event('input'));
+  t.dispatchEvent(new Event('input',{bubbles:true}));
   status('정제안 적용됨 — 확인 후 저장','dirty');
 });
 $('rfBtn').addEventListener('click',openRefine);
